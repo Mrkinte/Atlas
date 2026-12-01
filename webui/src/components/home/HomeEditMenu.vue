@@ -11,6 +11,7 @@ import Checkmark24Regular from "@vicons/fluent/es/Checkmark24Regular.js";
 import { iconConverter } from "@/utils/iconConverter.ts";
 import { demoMode } from "@/stores/demo.ts";
 import { settings } from "@/stores/settings.ts";
+import FolderAdd24Regular from "@vicons/fluent/es/FolderAdd24Regular";
 
 const props = defineProps<{ editing: boolean }>();
 
@@ -65,6 +66,7 @@ const options = computed<Array<DropdownOption | { type: "divider"; key: string }
         },
         { type: "divider" as const, key: "d2" },
         { label: "添加卡片", key: "add", icon: iconConverter(AddSquare24Regular) },
+        { label: "添加分组", key: "add-group", icon: iconConverter(FolderAdd24Regular) },
       ]
     : []),
   {

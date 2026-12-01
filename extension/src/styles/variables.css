@@ -1,0 +1,51 @@
+:root {
+  --atlas-bg: #ffffff;
+  --atlas-surface: #ffffff;
+  --atlas-surface-muted: #f5f6f8;
+  --atlas-fg: #1f2329;
+  --atlas-muted: #646a73;
+  --atlas-border: #dfe3e8;
+  --atlas-border-strong: #c4cad2;
+  --atlas-primary: #a57eb6;
+  --atlas-primary-soft: rgba(165, 126, 182, 0.14);
+  --atlas-primary-contrast: #ffffff;
+  --atlas-input-bg: #ffffff;
+  --atlas-shadow: 0 6px 18px rgba(31, 35, 41, 0.12);
+  --atlas-success: #2f8a4e;
+  --atlas-success-bg: #e9f6ee;
+  --atlas-danger: #bd3a2c;
+  --atlas-danger-bg: #fdecea;
+  --atlas-warning: #8a6100;
+  --atlas-warning-bg: #fff5db;
+  --atlas-info: #2b5f8a;
+  --atlas-info-bg: #eaf2fa;
+  --atlas-focus: #3b7fc4;
+  --atlas-radius: 8px;
+  --atlas-radius-sm: 6px;
+  --atlas-gap: 12px;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --atlas-bg: #1e1f22;
+    --atlas-surface: #26282c;
+    --atlas-surface-muted: #2d3035;
+    --atlas-fg: #e8e8e8;
+    --atlas-muted: #a4a9b0;
+    --atlas-border: #3a3d42;
+    --atlas-border-strong: #4b4f55;
+    --atlas-primary-soft: rgba(165, 126, 182, 0.24);
+    --atlas-input-bg: #202226;
+    --atlas-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    --atlas-success: #6fce8f;
+    --atlas-success-bg: #1f3527;
+    --atlas-danger: #ff8f85;
+    --atlas-danger-bg: #3a2220;
+    --atlas-warning: #e8bf6a;
+    --atlas-warning-bg: #3a3120;
+    --atlas-info: #8fc0e8;
+    --atlas-info-bg: #1e2e3d;
+    --atlas-focus: #7cb7ff;
+  }
+}

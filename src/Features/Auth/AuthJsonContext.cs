@@ -8,6 +8,10 @@ namespace Atlas.Features.Auth;
 [JsonSerializable(typeof(AuthStatusResponse))]
 [JsonSerializable(typeof(ResetPasswordRequest))]
 [JsonSerializable(typeof(ChangeUsernameRequest))]
+[JsonSerializable(typeof(ExtensionLoginRequest))]
+[JsonSerializable(typeof(ExtensionRefreshRequest))]
+[JsonSerializable(typeof(ExtensionLogoutRequest))]
+[JsonSerializable(typeof(ExtensionTokenResponse))]
 internal partial class AuthJsonContext : JsonSerializerContext;
 
 public static class AuthJsonContextRegistration

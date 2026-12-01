@@ -169,6 +169,7 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<AuthTokenService>();
         services.AddScoped<AuthService>();
+        services.AddScoped<ExtensionAuthService>();
         services.AddScoped<RevokedTokenStore>();
         services.AddScoped<RefreshTokenStore>();
         services.AddSingleton<LoginAttemptLimiter>();

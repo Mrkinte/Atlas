@@ -7,10 +7,6 @@ namespace Atlas.Features.Auth;
 
 public static class AuthEndpoints
 {
-    // 用户不存在时也跑一次 BCrypt，避免用响应时间枚举用户名
-    private static readonly string DummyPasswordHash =
-        BCrypt.Net.BCrypt.HashPassword("atlas-dummy-password", 12);
-
     public static IEndpointRouteBuilder MapAuthEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
@@ -18,6 +14,10 @@ public static class AuthEndpoints
 
         // 匿名：登录、查询状态、刷新令牌；其余端点受兜底授权策略保护
         group.MapPost("/login", Login).AllowAnonymous().RequireIpRateLimit(IpRateLimitPolicies.Auth);
+        group.MapPost("/extension/login", ExtensionLogin).AllowAnonymous().RequireIpRateLimit(IpRateLimitPolicies.Auth);
+        group.MapPost("/extension/refresh", ExtensionRefresh).AllowAnonymous().RequireIpRateLimit(IpRateLimitPolicies.Refresh);
+        // 未携带有效访问令牌也要能登出，因此匿名可调用；只吊销刷新令牌，不写 Cookie
+        group.MapPost("/extension/logout", ExtensionLogout).AllowAnonymous();
         group.MapGet("/status", GetStatus).AllowAnonymous();
         group.MapPost("/refresh", Refresh).AllowAnonymous().RequireIpRateLimit(IpRateLimitPolicies.Refresh);
         // 匿名可调用：访问令牌过期时授权中间件会先拒绝请求，刷新令牌就没法吊销了，
@@ -53,14 +53,10 @@ public static class AuthEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests);
         }
 
-        var user = await authService.FindByUsernameAsync(username, ct);
-
-        // 用户不存在时也校验假哈希，两条分支耗时接近，避免枚举用户名
-        var passwordOk = BCrypt.Net.BCrypt.Verify(
-            request.Password, user?.PasswordHash ?? DummyPasswordHash);
+        var user = await authService.VerifyCredentialsAsync(username, request.Password, ct);
 
         // 用户不存在或密码错误统一返回 401，不泄露用户是否存在
-        if (user is null || !passwordOk)
+        if (user is null)
         {
             loginLimiter.RegisterFailure(username);
             return TypedResults.Unauthorized();
@@ -85,6 +81,68 @@ public static class AuthEndpoints
             Username = user.Username,
             ExpiresAt = expiresAt
         });
+    }
+
+    private static async Task<Results<Ok<ExtensionTokenResponse>, UnauthorizedHttpResult, ProblemHttpResult>>
+        ExtensionLogin(
+            ExtensionLoginRequest request,
+            HttpContext httpContext,
+            ExtensionAuthService extensionAuth,
+            LoginAttemptLimiter loginLimiter,
+            CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrEmpty(request.Password))
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest);
+
+        var username = request.Username.Trim();
+
+        // 与浏览器登录共用单账号锁定，防止扩展接口绕过失败次数限制
+        if (loginLimiter.IsBlocked(username, out var retryAfter))
+        {
+            httpContext.Response.Headers["Retry-After"] =
+                ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+            return TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests);
+        }
+
+        var tokens = await extensionAuth.LoginAsync(username, request.Password, ct);
+
+        if (tokens is null)
+        {
+            loginLimiter.RegisterFailure(username);
+            return TypedResults.Unauthorized();
+        }
+
+        loginLimiter.Reset(username);
+
+        return TypedResults.Ok(tokens);
+    }
+
+    private static async Task<Results<Ok<ExtensionTokenResponse>, UnauthorizedHttpResult>>
+        ExtensionRefresh(
+            ExtensionRefreshRequest request,
+            ExtensionAuthService extensionAuth,
+            CancellationToken ct)
+    {
+        // 空令牌直接拒绝，省去一次数据库查询
+        if (string.IsNullOrWhiteSpace(request.RefreshToken)) return TypedResults.Unauthorized();
+
+        var tokens = await extensionAuth.RefreshAsync(request.RefreshToken, ct);
+
+        if (tokens is null) return TypedResults.Unauthorized();
+
+        return TypedResults.Ok(tokens);
+    }
+
+    private static async Task<NoContent> ExtensionLogout(
+        ExtensionLogoutRequest request,
+        ExtensionAuthService extensionAuth,
+        CancellationToken ct)
+    {
+        // 令牌无效或已吊销也返回 204，登出保持幂等
+        if (!string.IsNullOrEmpty(request.RefreshToken))
+            await extensionAuth.LogoutAsync(request.RefreshToken, ct);
+
+        return TypedResults.NoContent();
     }
 
     // 未登录也返回 200，由前端按 isAuthenticated 决定跳转，避免把 401 当错误处理

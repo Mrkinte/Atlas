@@ -7,11 +7,27 @@ namespace Atlas.Features.Auth;
 /// </summary>
 public class AuthService(IFreeSql fsql, RefreshTokenStore refreshStore)
 {
+    // 用户不存在时也跑一次 BCrypt，避免用响应时间枚举用户名
+    private static readonly string DummyPasswordHash =
+        BCrypt.Net.BCrypt.HashPassword("atlas-dummy-password", 12);
+
     public async Task<UserEntity?> FindByUsernameAsync(string username, CancellationToken ct = default)
     {
         return await fsql.Select<UserEntity>()
             .Where(u => u.Username == username)
             .FirstAsync(ct);
+    }
+
+    /// <summary>用户名不存在或密码错误都返回 null</summary>
+    public async Task<UserEntity?> VerifyCredentialsAsync(
+        string username, string password, CancellationToken ct = default)
+    {
+        var user = await FindByUsernameAsync(username, ct);
+
+        var passwordOk = BCrypt.Net.BCrypt.Verify(
+            password, user?.PasswordHash ?? DummyPasswordHash);
+
+        return user is not null && passwordOk ? user : null;
     }
 
     public async Task<UserEntity?> FindByIdAsync(int userId, CancellationToken ct = default)

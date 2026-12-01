@@ -57,6 +57,7 @@ export function useCardGroups() {
 
       const group = toCardGroup(data);
       groups.value.push(group);
+      message.success("添加分组成功");
       return group;
     } catch {
       message.error(NETWORK_ERROR);

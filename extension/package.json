@@ -1,0 +1,31 @@
+{
+  "name": "atlas-extension",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build:chrome": "node scripts/build.mjs chrome",
+    "build:firefox": "node scripts/build.mjs firefox",
+    "build": "npm run build:chrome && npm run build:firefox",
+    "pack:chrome": "npm run build:chrome && node scripts/pack.mjs chrome",
+    "pack:firefox": "npm run build:firefox && node scripts/pack.mjs firefox"
+  },
+  "dependencies": {
+    "vue": "^3.5.46",
+    "webextension-polyfill": "^0.12.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/webextension-polyfill": "^0.12.6",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "esbuild": "^0.28.2",
+    "sharp": "^0.35.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1",
+    "vue-tsc": "^3.3.14"
+  }
+}

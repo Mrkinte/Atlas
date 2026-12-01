@@ -42,7 +42,7 @@ internal sealed class TestHost : IDisposable
         SystemStatus = new SystemStatusRuntime();
         Settings = new SettingsService(Fsql, SystemStatus);
         Initializer = new AppInitializer(
-            Fsql, new JwtKeyProvider(),
+            Fsql, KeyProvider,
             new DatabaseMigrator(Fsql, []),
             new DemoMode(configuration),
             NullLogger<AppInitializer>.Instance);
@@ -62,6 +62,8 @@ internal sealed class TestHost : IDisposable
     public AtlasPaths Paths { get; }
 
     public IFreeSql Fsql { get; }
+
+    public JwtKeyProvider KeyProvider { get; } = new();
 
     public SystemStatusRuntime SystemStatus { get; }
 
