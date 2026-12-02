@@ -224,3 +224,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "$GITHUB_REF_NAME" dist/*.exe --clobber
+
+  # GitHub Release 由本工作流的 GITHUB_TOKEN 创建，不会触发 release 事件，
+  # 因此在同一工作流内用 needs 显式调用 AtomGit 同步，保证稳定触发。
+  # windows 作业会把 exe 安装包追加到 Release，必须等它完成后再同步全量附件。
+  sync-atomgit:
+    needs: [build, windows]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-to-atomgit.yml
+    with:
+      tag: v${{ needs.build.outputs.version }}
+    secrets: inherit
