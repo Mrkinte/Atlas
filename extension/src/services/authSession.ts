@@ -1,5 +1,11 @@
+import browser from "webextension-polyfill";
 import { needsAccessTokenRefresh } from "../shared/session";
-import { AtlasError, type AuthSession } from "../shared/types";
+import {
+  AUTH_REFRESH_MESSAGE,
+  AtlasError,
+  type AuthRefreshResponse,
+  type AuthSession,
+} from "../shared/types";
 import { createAtlasClient, type AtlasClient } from "./atlasClient";
 import { hasHostPermission } from "./permissions";
 import * as storage from "./storage";
@@ -69,25 +75,30 @@ async function performRefresh(): Promise<AuthSession> {
   const stored = await storage.getSession();
   if (!stored) throw sessionExpired();
 
-  const client = await createPublicClient();
-
+  let response: AuthRefreshResponse;
   try {
-    const session = await client.post<AuthSession>(
-      "/api/auth/extension/refresh",
-      { refreshToken: stored.refreshToken },
-      { auth: false },
-    );
-
-    if (!session?.accessToken || !session.refreshToken) {
-      throw sessionExpired();
-    }
-
-    await storage.setSession(session);
-    return session;
+    // 统一交给后台串行执行，避免多个页面并发轮换同一刷新令牌
+    response = (await browser.runtime.sendMessage({
+      type: AUTH_REFRESH_MESSAGE,
+    })) as AuthRefreshResponse;
   } catch {
-    await storage.clearSession();
-    throw sessionExpired();
+    // 后台不可达不代表登录失效，保留会话
+    throw new AtlasError("network", "无法刷新登录状态，请稍后重试");
   }
+
+  if (!response || typeof response !== "object" || !("ok" in response)) {
+    throw new AtlasError("unknown", "刷新登录状态失败，请稍后重试");
+  }
+
+  if (response.ok) return response.session;
+
+  const { error } = response;
+  throw new AtlasError(error.code, error.message, {
+    status: error.status,
+    retryAfter: error.retryAfter,
+    serverCode: error.serverCode,
+    isReadonly: error.isReadonly,
+  });
 }
 
 export function refresh(): Promise<AuthSession> {

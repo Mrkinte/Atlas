@@ -1,8 +1,62 @@
 import browser from "webextension-polyfill";
+import { refreshStoredSession } from "../services/sessionRefresh";
+import {
+  AUTH_REFRESH_MESSAGE,
+  AtlasError,
+  type AuthRefreshResponse,
+  type AuthSession,
+  type SerializedAtlasError,
+} from "../shared/types";
 import { hostnameOf, isSupportedPageUrl } from "../shared/url";
 
 const PAGE_MENU_ID = "atlas-add-page";
 const LINK_MENU_ID = "atlas-add-link";
+
+// 所有页面上下文的刷新都汇总到这里，天然串行，避免并发轮换触发重放检测
+let refreshPromise: Promise<AuthSession> | null = null;
+
+function serializeError(error: unknown): SerializedAtlasError {
+  if (error instanceof AtlasError) {
+    return {
+      code: error.code,
+      message: error.message,
+      status: error.status,
+      retryAfter: error.retryAfter,
+      serverCode: error.serverCode,
+      isReadonly: error.isReadonly,
+    };
+  }
+
+  return {
+    code: "unknown",
+    message: error instanceof Error && error.message ? error.message : "刷新登录状态失败",
+  };
+}
+
+function refreshOnce(): Promise<AuthSession> {
+  if (!refreshPromise) {
+    refreshPromise = refreshStoredSession().finally(() => {
+      refreshPromise = null;
+    });
+  }
+
+  return refreshPromise;
+}
+
+browser.runtime.onMessage.addListener((message: unknown) => {
+  if (
+    typeof message !== "object" ||
+    message === null ||
+    (message as { type?: unknown }).type !== AUTH_REFRESH_MESSAGE
+  ) {
+    return undefined;
+  }
+
+  return refreshOnce().then(
+    (session): AuthRefreshResponse => ({ ok: true, session }),
+    (error: unknown): AuthRefreshResponse => ({ ok: false, error: serializeError(error) }),
+  );
+});
 
 async function registerMenus(): Promise<void> {
   await browser.contextMenus.removeAll();

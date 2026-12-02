@@ -293,10 +293,12 @@ function openAtlas(): void {
 .success-state__actions {
   display: flex;
   gap: 8px;
+  width: 100%;
   margin-top: 8px;
 }
 
 .success-state__actions .app-button {
   flex: 1;
+  white-space: nowrap;
 }
 </style>

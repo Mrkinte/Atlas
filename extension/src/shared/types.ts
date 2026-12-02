@@ -44,6 +44,22 @@ export interface AuthSession {
   refreshTokenExpiresAt: string;
 }
 
+/** 页面与后台之间串行刷新登录态的固定消息类型 */
+export const AUTH_REFRESH_MESSAGE = "atlas:auth-refresh";
+
+export interface SerializedAtlasError {
+  code: AtlasErrorCode;
+  message: string;
+  status?: number;
+  retryAfter?: number;
+  serverCode?: string;
+  isReadonly?: boolean;
+}
+
+export type AuthRefreshResponse =
+  | { ok: true; session: AuthSession }
+  | { ok: false; error: SerializedAtlasError };
+
 export interface AtlasSettings {
   siteTitle: string;
   desktopCols: number;
