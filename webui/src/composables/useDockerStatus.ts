@@ -9,15 +9,14 @@ const POLL_MS = 5000;
 
 export function useDockerStatus() {
   const status = ref<DockerStatus | null>(null);
-  const loading = ref(false);
   const failed = ref(false);
+  /** 仅手动刷新期间为 true，定时轮询不改变按钮状态 */
+  const refreshing = ref(false);
 
   let timer: number | undefined;
+  let inflight: Promise<void> | null = null;
 
-  async function refresh() {
-    if (loading.value) return;
-
-    loading.value = true;
+  async function request() {
     try {
       const { data, response } = await getDockerStatus();
       if (!response.ok || !data) {
@@ -29,8 +28,27 @@ export function useDockerStatus() {
       failed.value = false;
     } catch {
       failed.value = true;
+    }
+  }
+
+  function fetchOnce() {
+    inflight = request().finally(() => {
+      inflight = null;
+    });
+    return inflight;
+  }
+
+  async function refresh(manual = false) {
+    if (manual) refreshing.value = true;
+    try {
+      if (inflight) {
+        if (!manual) return;
+        // 轮询请求在途时手动刷新等它结束，避免点击被并发保护吞掉
+        await inflight;
+      }
+      await fetchOnce();
     } finally {
-      loading.value = false;
+      if (manual) refreshing.value = false;
     }
   }
 
@@ -43,5 +61,5 @@ export function useDockerStatus() {
     if (timer !== undefined) window.clearInterval(timer);
   });
 
-  return { status, loading, failed, refresh };
+  return { status, failed, refreshing, refresh };
 }

@@ -93,6 +93,10 @@ function openUpdateDialog() {
   void runUpdateCheck(true);
 }
 
+function handleOpenDocs() {
+  window.open("https://mrkinte.github.io/Atlas-Docs");
+}
+
 /** 接口未实现或请求失败时保持占位，不影响其他设置 */
 async function loadAbout(silent = false) {
   if (!silent) loading.value = true;
@@ -159,6 +163,9 @@ onUnmounted(() => {
         <div class="settings__row">
           <div class="settings__row-main">
             <div class="settings__row-label">版本</div>
+            <div class="settings__row-desc">
+              当前版本号
+            </div>
           </div>
           <div class="about__value">{{ info.version }}</div>
         </div>
@@ -183,7 +190,24 @@ onUnmounted(() => {
 
         <div class="settings__row">
           <div class="settings__row-main">
+            <div class="settings__row-label">官方文档</div>
+            <div class="settings__row-desc">
+              更过使用技巧，请查阅官方文档
+            </div>
+          </div>
+          <div class="settings__row-control">
+            <n-button @click="handleOpenDocs">官方文档</n-button>
+          </div>
+        </div>
+
+        <n-divider class="settings__divider" />
+
+        <div class="settings__row">
+          <div class="settings__row-main">
             <div class="settings__row-label">运行环境</div>
+            <div class="settings__row-desc">
+              .NET Runtimes
+            </div>
           </div>
           <div class="about__value">{{ info.runtime }}</div>
         </div>
@@ -193,6 +217,9 @@ onUnmounted(() => {
         <div class="settings__row">
           <div class="settings__row-main">
             <div class="settings__row-label">启动时间</div>
+            <div class="settings__row-desc">
+              软件启动时间
+            </div>
           </div>
           <div class="about__value">{{ formatTime(info.startedAt) }}</div>
         </div>
@@ -202,6 +229,9 @@ onUnmounted(() => {
         <div class="settings__row">
           <div class="settings__row-main">
             <div class="settings__row-label">已运行</div>
+            <div class="settings__row-desc">
+              软件运行时间
+            </div>
           </div>
           <div class="about__value">{{ formatUptime(info.uptimeSeconds) }}</div>
         </div>
@@ -211,6 +241,9 @@ onUnmounted(() => {
         <div class="settings__row">
           <div class="settings__row-main">
             <div class="settings__row-label">数据库大小</div>
+            <div class="settings__row-desc">
+              Sqlite数据库大小
+            </div>
           </div>
           <div class="about__value">{{ formatBytes(info.databaseBytes) }}</div>
         </div>
@@ -248,6 +281,9 @@ onUnmounted(() => {
         <div class="settings__row">
           <div class="settings__row-main">
             <div class="settings__row-label">内容统计</div>
+            <div class="settings__row-desc">
+              上传的图片、图标、Live2D模型
+            </div>
           </div>
           <div class="about__value">{{ info.cardCount }} 张卡片 · {{ info.imageCount }} 个素材</div>
         </div>

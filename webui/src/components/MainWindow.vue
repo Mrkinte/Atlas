@@ -154,4 +154,14 @@ function handleCycleTheme() {
   line-height: 1;
   opacity: 0.55;
 }
+
+@media (max-width: 540px) {
+  .main-header {
+    padding: 0 12px;
+  }
+  
+  .main__footer {
+    padding: 0 12px env(safe-area-inset-bottom);
+  }
+}
 </style>

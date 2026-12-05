@@ -26,7 +26,7 @@ const props = withDefaults(defineProps<Partial<DockerCardConfig>>(), {
   title: "Docker",
 });
 
-const { status, loading, failed, refresh } = useDockerStatus();
+const { status, failed, refreshing, refresh } = useDockerStatus();
 const themeVars = useThemeVars();
 
 const showContainers = ref(false);
@@ -153,10 +153,10 @@ function formatBytes(value: number | null | undefined) {
 
         <n-tooltip>
           <template #trigger>
-            <n-button aria-label="刷新 Docker 状态" :disabled="loading" quaternary @click="refresh">
+            <n-button aria-label="刷新 Docker 状态" :disabled="refreshing" quaternary @click="refresh(true)">
               <template #icon>
                 <n-icon
-                    :class="{ 'ip-card__spin': loading }"
+                    :class="{ 'ip-card__spin': refreshing }"
                     :component="ArrowClockwise16Regular"
                     :size="18"
                 />

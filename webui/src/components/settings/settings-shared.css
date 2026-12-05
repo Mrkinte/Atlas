@@ -28,7 +28,6 @@
 
 .settings__row-control {
   flex: 0 0 auto;
-  width: 320px;
   max-width: 45%;
   display: flex;
   justify-content: flex-end;

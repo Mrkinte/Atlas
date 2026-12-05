@@ -135,7 +135,7 @@ function resetName() {
           删除分组「{{ group.name || "未命名分组" }}」及组内所有卡片？该操作不可撤销
         </n-popconfirm>
       </template>
-      <span v-else class="home-group__name">{{ group.name }}</span>
+      <span v-else class="home-group__name" @click="emit('toggleCollapse', group)">{{ group.name }}</span>
     </header>
 
     <div v-if="gridVisible" class="home-group__grid">
@@ -177,12 +177,13 @@ function resetName() {
 }
 
 .home-group__name-input {
-  width: 260px;
+  width: 240px;
 }
 
 .home-group__name {
   font-size: 16px;
   font-weight: 600;
+  cursor: pointer;
 }
 
 .home-group__grid {

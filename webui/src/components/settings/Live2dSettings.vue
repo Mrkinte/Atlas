@@ -420,12 +420,16 @@ onMounted(() => {
   </n-modal>
 
   <n-alert :bordered="false" class="live2d__alert" type="info">
-    看板娘默认显示在页面左下角，可直接拖动；鼠标移到看板娘上单击鼠标右键会显示菜单，
-    点「调整尺寸」后拖动右下角手柄即可改变大小。位置与尺寸会按模型分别保存。
+    更多 Live2D 模型，请前往
+    <a href="https://mrkinte.github.io/Atlas-Docs/docs/live2d.html" target="_blank">
+      https://mrkinte.github.io/Atlas-Docs/docs/live2d.html
+    </a>
+    下载。
   </n-alert>
 
   <n-alert :bordered="false" class="live2d__alert" type="info">
-    更多 Live2D 模型信息，请前往 https://mrkinte.github.io/Atlas-Docs/docs/live2d.html 查看。
+    看板娘默认显示在页面左下角，可直接拖动。鼠标移到看板娘上单击鼠标右键会显示菜单，
+    点「调整尺寸」后拖动右下角手柄即可改变大小。
   </n-alert>
 </template>
 
