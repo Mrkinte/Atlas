@@ -4,6 +4,7 @@ import { getAbout } from "@/apis/modules/about.ts";
 import { checkUpdate } from "@/apis/modules/update.ts";
 import { extractErrorMessage } from "@/apis/errors.ts";
 import { NETWORK_ERROR } from "@/config/messages.ts";
+import { renderMarkdown } from "@/cards/MarkdownCard/markdown";
 import type { components } from "@/apis/schema";
 
 /** 运行时长定时刷新，避免页面停留时数值不动 */
@@ -20,6 +21,11 @@ const failed = ref(false);
 const update = ref<UpdateInfo | null>(null);
 const updateChecking = ref(false);
 const updateError = ref<string | null>(null);
+const updateDialogVisible = ref(false);
+
+const releaseNotesHtml = computed(() =>
+  update.value?.releaseNotes ? renderMarkdown(update.value.releaseNotes) : "",
+);
 
 const updateStatus = computed(() => {
   if (updateChecking.value) return "正在检查…";
@@ -80,6 +86,11 @@ function formatTime(value: string): string {
 
 function handleGoDownload() {
   window.open(update.value?.releaseUrl)
+}
+
+function openUpdateDialog() {
+  updateDialogVisible.value = true;
+  void runUpdateCheck(true);
 }
 
 /** 接口未实现或请求失败时保持占位，不影响其他设置 */
@@ -160,17 +171,11 @@ onUnmounted(() => {
             <div class="settings__row-desc" :class="{ 'about__desc--error': updateError }">
               {{ updateStatus }}
             </div>
-            <div v-if="update && update.updateAvailable" class="about__release">
-              <pre v-if="update.releaseNotes" class="about__release-notes">{{
-                update.releaseNotes
-              }}</pre>
-            </div>
           </div>
           <div class="settings__row-control">
-            <n-flex>
-              <n-button v-if="update?.releaseUrl" type="primary" :loading="updateChecking" @click="handleGoDownload"> 查看发布页 </n-button>
-              <n-button :loading="updateChecking" @click="runUpdateCheck(true)"> 检查更新 </n-button>
-            </n-flex>
+            <n-button :loading="updateChecking" type="primary" @click="openUpdateDialog">
+              检查更新
+            </n-button>
           </div>
         </div>
 
@@ -250,6 +255,61 @@ onUnmounted(() => {
       <div v-else class="about__empty">读取中…</div>
     </n-spin>
   </n-card>
+
+  <n-modal
+    v-model:show="updateDialogVisible"
+    :bordered="false"
+    :closable="!updateChecking"
+    :mask-closable="!updateChecking"
+    preset="card"
+    style="width: 560px; max-width: calc(100vw - 32px)"
+    title="检查更新"
+  >
+    <n-spin :show="updateChecking">
+      <div class="about__update">
+        <n-alert v-if="updateError" :bordered="false" type="error">{{ updateError }}</n-alert>
+
+        <template v-if="update">
+          <div class="about__update-versions">
+            <div>
+              <span class="about__update-label">当前版本</span>
+              {{ update.currentVersion }}
+            </div>
+            <div>
+              <span class="about__update-label">最新版本</span>
+              {{ update.latestVersion }}
+            </div>
+            <div v-if="update.publishedAt">
+              <span class="about__update-label">发布时间</span>
+              {{ formatDate(update.publishedAt) }}
+            </div>
+          </div>
+
+          <n-alert :bordered="false" :type="update.updateAvailable ? 'info' : 'success'">
+            {{ updateStatus }}
+          </n-alert>
+
+          <n-scrollbar v-if="releaseNotesHtml" style="max-height: 45vh">
+            <!-- eslint-disable-next-line vue/no-v-html -->
+            <div class="about__markdown" v-html="releaseNotesHtml" />
+          </n-scrollbar>
+          <div v-else-if="update.updateAvailable" class="about__update-empty">
+            该版本没有发布说明
+          </div>
+        </template>
+        <div v-else-if="!updateError" class="about__update-empty">正在检查…</div>
+      </div>
+    </n-spin>
+
+    <template #footer>
+      <div class="about__update-footer">
+        <n-button v-if="update?.releaseUrl" type="primary" @click="handleGoDownload">
+          查看发布页
+        </n-button>
+        <n-button @click="updateDialogVisible = false">关闭</n-button>
+      </div>
+    </template>
+  </n-modal>
 </template>
 
 <style scoped>
@@ -279,27 +339,119 @@ onUnmounted(() => {
   opacity: 1;
 }
 
-.about__release {
-  margin-top: 8px;
+.about__update {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-/* Release 说明常是较长的 markdown 源码，按纯文本展示并限制高度，避免撑破卡片 */
-.about__release-notes {
-  max-height: 160px;
-  margin: 0 0 8px;
-  padding: 8px 10px;
-  overflow: auto;
-  font-family: inherit;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
-  opacity: 0.75;
+.about__update-versions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px 16px;
+  font-size: 0.85rem;
+}
+
+.about__update-label {
+  display: block;
+  margin-bottom: 2px;
+  opacity: 0.6;
+}
+
+.about__update-empty {
+  padding: 8px 0;
+  font-size: 0.85rem;
+  opacity: 0.6;
+}
+
+.about__update-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.about__markdown {
+  padding-right: 8px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.about__markdown :deep(h1),
+.about__markdown :deep(h2),
+.about__markdown :deep(h3),
+.about__markdown :deep(h4) {
+  margin: 16px 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.about__markdown :deep(h1) {
+  font-size: 1.2rem;
+}
+
+.about__markdown :deep(p) {
+  margin: 8px 0;
+}
+
+.about__markdown :deep(ul),
+.about__markdown :deep(ol) {
+  margin: 8px 0;
+  padding-left: 1.4em;
+}
+
+.about__markdown :deep(a) {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.about__markdown :deep(code) {
+  padding: 1px 4px;
+  font-size: 0.9em;
+  background: rgba(128, 128, 128, 0.16);
+  border-radius: 4px;
+}
+
+.about__markdown :deep(pre) {
+  margin: 8px 0;
+  padding: 10px 12px;
+  overflow-x: auto;
   background: rgba(128, 128, 128, 0.12);
   border-radius: 6px;
 }
 
-.about__release-link {
+.about__markdown :deep(pre code) {
+  padding: 0;
+  background: none;
+}
+
+.about__markdown :deep(blockquote) {
+  margin: 8px 0;
+  padding-left: 10px;
+  border-left: 3px solid rgba(128, 128, 128, 0.4);
+  opacity: 0.8;
+}
+
+.about__markdown :deep(table) {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
   font-size: 0.8rem;
+}
+
+.about__markdown :deep(th),
+.about__markdown :deep(td) {
+  padding: 4px 8px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+}
+
+.about__markdown :deep(img) {
+  max-width: 100%;
+}
+
+.about__markdown :deep(hr) {
+  margin: 12px 0;
+  border: none;
+  border-top: 1px solid rgba(128, 128, 128, 0.3);
 }
 </style>
