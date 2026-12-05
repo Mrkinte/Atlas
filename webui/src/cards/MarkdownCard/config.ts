@@ -3,7 +3,7 @@ export const MARKDOWN_CONTENT_MAX_LENGTH = 20000;
 
 export const MARKDOWN_CONTENT_MAX_WIDTH = 1200;
 
-export type MarkdownCardAlign = "left" | "center";
+export type MarkdownCardAlign = "left" | "center" | "right";
 
 export type MarkdownCardConfig = {
   text: string;

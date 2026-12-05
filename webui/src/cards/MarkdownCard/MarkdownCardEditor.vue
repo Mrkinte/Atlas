@@ -29,6 +29,7 @@ const inputRef = ref<InputInst | null>(null);
 const alignOptions: Array<{ label: string; value: MarkdownCardAlign }> = [
   { label: "左对齐", value: "left" },
   { label: "居中", value: "center" },
+  { label: "右对齐", value: "right" },
 ];
 
 function handleModeUpdate(value: string | number) {
@@ -104,7 +105,7 @@ defineExpose({ validate, getConfig } satisfies CardEditorExpose);
         </div>
 
         <n-flex align="center" justify="space-between">
-          <n-button v-if="mode === 'edit'" @click="handleInsertImage"> 插入图片 </n-button>
+          <n-button :disabled="mode !== 'edit'" @click="handleInsertImage"> 插入图片 </n-button>
           <n-text depth="3" style="font-size: 12px">
             支持标题、列表、表格、任务列表、代码块、链接等语法
           </n-text>
