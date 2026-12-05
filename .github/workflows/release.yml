@@ -114,7 +114,8 @@ jobs:
       contents: write
     env:
       VERSION: ${{ needs.build.outputs.version }}
-      FNPACK_VERSION: "1.2.3"
+      # 1.3.4 起 fnpack 支持 --key/--cert 签名，1.2.3 没有 cert 子命令
+      FNPACK_VERSION: "1.3.4"
     steps:
       - uses: actions/checkout@v4
 
@@ -140,10 +141,25 @@ jobs:
           name: bin-linux-arm64
           path: bin/linux-arm64
 
+      - name: 写入签名材料
+        env:
+          FNOS_DEV_KEY: ${{ secrets.FNOS_DEV_KEY }}
+          FNOS_DEV_CERT: ${{ secrets.FNOS_DEV_CERT }}
+        run: |
+          if [ -z "$FNOS_DEV_KEY" ] || [ -z "$FNOS_DEV_CERT" ]; then
+              echo "::error::缺少 FNOS_DEV_KEY / FNOS_DEV_CERT，无法生成可上架的签名包"
+              exit 1
+          fi
+          umask 077
+          printf '%s\n' "$FNOS_DEV_KEY" > "$RUNNER_TEMP/developer.key"
+          printf '%s\n' "$FNOS_DEV_CERT" > "$RUNNER_TEMP/developer.crt"
+
       - name: 打包 deb / fpk / tar.gz
         run: |
-          bash script/package-linux.sh --arch x64 --version "$VERSION" --payload bin/linux-x64
-          bash script/package-linux.sh --arch arm64 --version "$VERSION" --payload bin/linux-arm64
+          bash script/package-linux.sh --arch x64 --version "$VERSION" --payload bin/linux-x64 \
+              --key "$RUNNER_TEMP/developer.key" --cert "$RUNNER_TEMP/developer.crt"
+          bash script/package-linux.sh --arch arm64 --version "$VERSION" --payload bin/linux-arm64 \
+              --key "$RUNNER_TEMP/developer.key" --cert "$RUNNER_TEMP/developer.crt"
 
       # 去掉模板里的 HTML 注释，客户端关于页按纯文本展示 Release 正文
       - name: 准备发布说明

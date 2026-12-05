@@ -9,6 +9,8 @@ ARCH=""
 VERSION=""
 PAYLOAD=""
 OUT_DIR="$ROOT_DIR/dist"
+KEY=""
+CERT=""
 
 die() {
     printf '错误: %s\n' "$*" >&2
@@ -24,6 +26,10 @@ usage() {
   --version VERSION  包版本，纯 X.Y.Z
   --payload DIR      发布产物目录，默认 bin/<rid>
   --out DIR          输出目录，默认 dist
+  --key FILE         签名私钥，需与 --cert 同时提供
+  --cert FILE        签名证书，需与 --key 同时提供
+
+未指定 --key/--cert 时使用 fnpack 已导入的证书
 EOF
 }
 
@@ -49,6 +55,16 @@ while [ $# -gt 0 ]; do
             OUT_DIR="$2"
             shift
             ;;
+        --key)
+            [ $# -ge 2 ] || die "选项 $1 需要指定文件"
+            KEY="$2"
+            shift
+            ;;
+        --cert)
+            [ $# -ge 2 ] || die "选项 $1 需要指定文件"
+            CERT="$2"
+            shift
+            ;;
         -h | --help)
             usage
             exit 0
@@ -67,6 +83,15 @@ case "$ARCH" in
 esac
 
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "版本必须形如 X.Y.Z，当前为 ${VERSION}"
+
+if [ -n "$KEY" ] || [ -n "$CERT" ]; then
+    [ -n "$KEY" ] && [ -n "$CERT" ] || die "--key 与 --cert 必须同时指定"
+    [ -f "$KEY" ] || die "私钥不存在: $KEY"
+    [ -f "$CERT" ] || die "证书不存在: $CERT"
+    # 下面会 cd 进构建目录，相对路径要按调用时的工作目录先转成绝对路径
+    KEY="$(cd "$(dirname "$KEY")" && pwd)/$(basename "$KEY")"
+    CERT="$(cd "$(dirname "$CERT")" && pwd)/$(basename "$CERT")"
+fi
 PAYLOAD="${PAYLOAD:-$ROOT_DIR/bin/$RID}"
 [ -d "$PAYLOAD" ] || die "发布目录不存在: $PAYLOAD"
 [ -f "$PAYLOAD/atlas" ] || die "发布目录缺少可执行文件 atlas: $PAYLOAD"
@@ -92,7 +117,11 @@ mkdir -p "$BUILD_DIR/fpk/app/server"
 rsync -a --exclude '*.pdb' --exclude '*.dbg' "$PAYLOAD/" "$BUILD_DIR/fpk/app/server/"
 sed -i -e "s/@VERSION@/$VERSION/" -e "s/@FPK_PLATFORM@/$FPK_PLATFORM/" "$BUILD_DIR/fpk/manifest.in"
 mv "$BUILD_DIR/fpk/manifest.in" "$BUILD_DIR/fpk/manifest"
-(cd "$BUILD_DIR/fpk" && fnpack build)
+if [ -n "$KEY" ]; then
+    (cd "$BUILD_DIR/fpk" && fnpack build --key "$KEY" --cert "$CERT")
+else
+    (cd "$BUILD_DIR/fpk" && fnpack build)
+fi
 mv "$BUILD_DIR/fpk"/*.fpk "$OUT_DIR/atlas-${VERSION}-fnos-${ARCH}.fpk"
 
 tar -C "$PAYLOAD" -czf "$OUT_DIR/atlas-${VERSION}-${RID}.tar.gz" .
