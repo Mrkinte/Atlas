@@ -2,6 +2,7 @@ import { ref } from "vue";
 import { useAppMessage } from "@/composables/useAppMessage.ts";
 import { client } from "@/apis/client.ts";
 import type { components } from "@/apis/schema";
+import { getCardPlugin } from "@/cards/registry.ts";
 import type { CardRequired } from "@/cards/types.ts";
 import { NETWORK_ERROR, SETTINGS_SAVE_FAILED } from "@/config/messages.ts";
 import { demoMode } from "@/stores/demo.ts";
@@ -51,28 +52,31 @@ export function useCards() {
       }
 
       loadedInDemo = demoMode.value;
-      cards.value = data.map((card: CardResponse): CardRequired => ({
-        id: card.uuid,
-        groupUuid: card.groupUuid,
-        sm: {
-          x: card.smX,
-          y: card.smY,
-          width: card.smWidth,
-          height: card.smHeight,
-        },
-        lg: {
-          x: card.lgX,
-          y: card.lgY,
-          width: card.lgWidth,
-          height: card.lgHeight,
-        },
-        minWidth: card.minWidth,
-        minHeight: card.minHeight,
-        isVisible: card.isVisible,
-        mobileVisible: card.mobileVisible,
-        type: card.type,
-        config: (card.data ?? {}) as Record<string, unknown>,
-      }));
+      // 插件缺失的卡片类型直接跳过
+      cards.value = data
+        .filter((card: CardResponse) => getCardPlugin(card.type) !== undefined)
+        .map((card: CardResponse): CardRequired => ({
+          id: card.uuid,
+          groupUuid: card.groupUuid,
+          sm: {
+            x: card.smX,
+            y: card.smY,
+            width: card.smWidth,
+            height: card.smHeight,
+          },
+          lg: {
+            x: card.lgX,
+            y: card.lgY,
+            width: card.lgWidth,
+            height: card.lgHeight,
+          },
+          minWidth: card.minWidth,
+          minHeight: card.minHeight,
+          isVisible: card.isVisible,
+          mobileVisible: card.mobileVisible,
+          type: card.type,
+          config: (card.data ?? {}) as Record<string, unknown>,
+        }));
     } catch {
       message.error(NETWORK_ERROR);
     } finally {
