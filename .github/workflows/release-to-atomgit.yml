@@ -29,15 +29,15 @@ on:
         type: boolean
         default: true
       fail_on_push_failure:
-        description: '仓库推送失败时是否中止后续 Release 同步'
+        description: '仓库推送失败时中止后续 Release 同步'
         required: false
         type: boolean
-        default: false
+        default: true
       force_push:
-        description: '推送仓库时强制覆盖 AtomGit 分支（AtomGit 侧有独立提交时请勿开启）'
+        description: '推送仓库时强制覆盖 AtomGit 分支与 tag'
         required: false
         type: boolean
-        default: false
+        default: true
     secrets:
       ATOMGIT_TOKEN:
         required: false
@@ -55,15 +55,15 @@ on:
         type: boolean
         default: true
       fail_on_push_failure:
-        description: '仓库推送失败时是否中止后续 Release 同步'
+        description: '仓库推送失败时中止后续 Release 同步'
         required: false
         type: boolean
-        default: false
+        default: true
       force_push:
-        description: '推送仓库时强制覆盖 AtomGit 分支（AtomGit 侧有独立提交时请勿开启）'
+        description: '推送仓库时强制覆盖 AtomGit 分支与 tag'
         required: false
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -206,21 +206,18 @@ jobs:
                 log "分支推送失败，$((attempt * 3))s 后重试"
                 sleep $((attempt * 3))
               done
-              if [[ "$branch_ok" != "true" ]]; then
-                echo "::warning::分支推送失败（AtomGit 侧可能已分叉或缺少权限），但 tag 已推送，继续同步 Release"
-              fi
             else
               log "本地没有远程分支引用，跳过分支推送"
             fi
           fi
 
-          if [[ "$tag_ok" == "true" ]]; then
+          if [[ "$tag_ok" == "true" && "$branch_ok" != "false" ]]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::仓库推送失败的常见原因：AtomGit 仓库不存在、token 无写权限、git 认证方式不匹配、分支已分叉"
+            echo "::warning::仓库推送失败的常见原因：AtomGit 仓库不存在、token 无写权限、git 认证方式不匹配、分支已分叉或被保护"
             if [[ "$FAIL_ON_PUSH_ERROR" == "true" ]]; then
-              echo "::error::fail_on_push_failure=true，仓库同步失败，已中止 Release 同步"
+              echo "::error::仓库推送失败，已按配置终止 Release 同步"
               exit 1
             fi
             log "按配置继续同步 Release（若 AtomGit 上不存在该 tag，创建 Release 可能失败）"
@@ -517,6 +514,7 @@ jobs:
           TAG: ${{ steps.vars.outputs.tag }}
           DISPLAY_REPO: ${{ steps.vars.outputs.display }}
           PUSH_STATUS: ${{ steps.push.outputs.ok }}
+          FAIL_ON_PUSH_ERROR: ${{ inputs.fail_on_push_failure }}
           UPLOADED: ${{ steps.upload.outputs.uploaded }}
           SKIPPED: ${{ steps.upload.outputs.skipped }}
           FAILED: ${{ steps.upload.outputs.failed }}
@@ -525,7 +523,13 @@ jobs:
           set -euo pipefail
           case "${PUSH_STATUS:-}" in
             true) push_text="成功" ;;
-            false) push_text="失败（已按配置继续）" ;;
+            false)
+              if [[ "$FAIL_ON_PUSH_ERROR" == "true" ]]; then
+                push_text="失败（已终止同步）"
+              else
+                push_text="失败（已按配置继续）"
+              fi
+              ;;
             *) push_text="未执行" ;;
           esac
 
