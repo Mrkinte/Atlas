@@ -213,6 +213,7 @@ const maskSlider = useCommitSlider("backgroundMask");
           :min="SETTINGS_LIMITS.backgroundBlur.min"
           :step="1"
           :value="settings.backgroundBlur"
+          style="width:160px"
           @update:value="blurSlider.handleInput"
         />
       </div>
@@ -230,12 +231,13 @@ const maskSlider = useCommitSlider("backgroundMask");
         @keyup="maskSlider.handleCommit"
         @pointerdown="maskSlider.handlePointerDown"
       >
-        <n-slider
+        <n-slider 
           :disabled="!settings.backgroundImage"
           :max="SETTINGS_LIMITS.backgroundMask.max"
           :min="SETTINGS_LIMITS.backgroundMask.min"
           :step="1"
           :value="settings.backgroundMask"
+          style="width:160px"
           @update:value="maskSlider.handleInput"
         />
       </div>
