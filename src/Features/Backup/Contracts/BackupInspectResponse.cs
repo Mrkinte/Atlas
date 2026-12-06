@@ -8,4 +8,5 @@ public sealed record BackupInspectResponse(
     string[] Sections,
     int Cards,
     int Images,
-    int Live2DConfigs);
+    int Live2DConfigs,
+    int Extensions);

@@ -64,6 +64,30 @@ public static class StaticFileExtensions
         });
     }
 
+    /// <summary>
+    ///     运行时安装的卡片扩展。目录内容可被卸载重装，不能长期缓存，
+    ///     否则升级扩展后浏览器仍执行旧入口脚本
+    /// </summary>
+    public static void UseExtensionStaticFiles(this WebApplication app)
+    {
+        var extensionsDirectory = app.Services.GetRequiredService<AtlasPaths>().CardExtensionsDirectory;
+        Directory.CreateDirectory(extensionsDirectory);
+
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = new PhysicalFileProvider(extensionsDirectory),
+            RequestPath = "/extensions/cards",
+            OnPrepareResponse = context =>
+            {
+                context.Context.Response.Headers.CacheControl = "no-cache";
+
+                if (Path.GetExtension(context.File.Name).Equals(".svg", StringComparison.OrdinalIgnoreCase))
+                    context.Context.Response.Headers["Content-Security-Policy"] =
+                        "default-src 'none'; style-src 'unsafe-inline'";
+            }
+        });
+    }
+
     /// <summary>前端构建产物（wwwroot）的默认文档与静态文件</summary>
     public static void UseSpaStaticFiles(this WebApplication app)
     {
@@ -93,7 +117,8 @@ public static class StaticFileExtensions
             if (!HttpMethods.IsGet(context.Request.Method)
                 || Path.HasExtension(path.Value)
                 || path.StartsWithSegments("/api")
-                || path.StartsWithSegments("/uploads"))
+                || path.StartsWithSegments("/uploads")
+                || path.StartsWithSegments("/extensions"))
             {
                 await next(context);
                 return;

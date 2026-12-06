@@ -8,6 +8,7 @@ import Desktop24Regular from "@vicons/fluent/es/Desktop24Regular.js";
 import Grid24Regular from "@vicons/fluent/es/Grid24Regular.js";
 import Options24Regular from "@vicons/fluent/es/Options24Regular.js";
 import Person24Regular from "@vicons/fluent/es/Person24Regular.js";
+import PuzzlePiece24Regular from "@vicons/fluent/es/PuzzlePiece24Regular.js";
 import ShieldLock24Regular from "@vicons/fluent/es/ShieldLock24Regular.js";
 import ErrorCircle24Regular from "@vicons/fluent/es/ErrorCircle24Regular.js";
 import { reloadSettings } from "@/stores/settings.ts";
@@ -15,6 +16,7 @@ import AboutSettings from "@/components/settings/AboutSettings.vue";
 import AccountSettings from "@/components/settings/AccountSettings.vue";
 import AppearanceSettings from "@/components/settings/AppearanceSettings.vue";
 import BackupSettings from "@/components/settings/BackupSettings.vue";
+import ExtensionSettings from "@/components/settings/ExtensionSettings.vue";
 import HttpsSettings from "@/components/settings/HttpsSettings.vue";
 import Live2dSettings from "@/components/settings/Live2dSettings.vue";
 import HostSettings from "@/components/settings/HostSettings.vue";
@@ -24,7 +26,15 @@ import LayoutSettings from "@/components/settings/LayoutSettings.vue";
 import BasicSettings from "@/components/settings/BasicSettings.vue";
 
 type GroupKey =
-  "general" | "appearance" | "layout" | "live2d" | "system" | "backup" | "https" | "account";
+  | "general"
+  | "appearance"
+  | "layout"
+  | "extensions"
+  | "live2d"
+  | "system"
+  | "backup"
+  | "https"
+  | "account";
 
 const collapsed = ref(platform.value === "mobile");
 const activeGroup = ref<GroupKey>("general");
@@ -44,6 +54,11 @@ const menuOptions: MenuOption[] = [
     label: "布局",
     key: "layout",
     icon: iconConverter(Grid24Regular),
+  },
+  {
+    label: "扩展卡片",
+    key: "extensions",
+    icon: iconConverter(PuzzlePiece24Regular),
   },
   {
     label: "看板娘",
@@ -115,6 +130,8 @@ onMounted(() => {
         <AppearanceSettings v-else-if="activeGroup === 'appearance'" />
 
         <LayoutSettings v-else-if="activeGroup === 'layout'" />
+
+        <ExtensionSettings v-else-if="activeGroup === 'extensions'" />
 
         <Live2dSettings v-else-if="activeGroup === 'live2d'" />
 

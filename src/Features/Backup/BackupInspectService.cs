@@ -32,7 +32,8 @@ public class BackupInspectService(BackupManifestMigrator manifestMigrator)
                     BackupSectionNames.FromNames(manifest.Sections)),
                 manifest.Cards?.Count ?? 0,
                 manifest.Images?.Count ?? 0,
-                manifest.Live2D?.Configs?.Count ?? 0);
+                manifest.Live2D?.Configs?.Count ?? 0,
+                manifest.Extensions?.Count ?? 0);
         }
         catch (InvalidDataException)
         {

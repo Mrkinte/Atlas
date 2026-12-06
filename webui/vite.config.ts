@@ -53,6 +53,12 @@ export default defineConfig({
               changeOrigin: true,
               secure: false, // 禁用 SSL 验证
             },
+            // 运行时安装的卡片扩展入口与样式
+            "/extensions": {
+              target: "http://127.0.0.1:5035",
+              changeOrigin: true,
+              secure: false,
+            },
           },
         }
       : undefined,

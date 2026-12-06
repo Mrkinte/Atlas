@@ -6,4 +6,6 @@ public sealed record BackupRestoreResponse(
     int Images,
     int Files,
     int Live2DConfigs,
-    bool Settings);
+    bool Settings,
+    int Extensions,
+    string[] ExtensionErrors);

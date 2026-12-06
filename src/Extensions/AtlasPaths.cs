@@ -39,6 +39,12 @@ public sealed class AtlasPaths
     public string UploadsDirectory => Path.Combine(DataDirectory, "uploads");
 
     /// <summary>
+    ///     运行时安装的卡片扩展，每个子目录一个包。目录名不能与源码目录 Extensions 重复，
+    ///     Windows 文件系统不区分大小写，会直接命中后端源码目录
+    /// </summary>
+    public string CardExtensionsDirectory => Path.Combine(DataDirectory, "card-extensions");
+
+    /// <summary>
     ///     优先级：命令行 --data-dir > ATLAS_DATA_DIR > Atlas:DataDirectory > ContentRoot。
     ///     相对路径基于 ContentRoot 绝对化，避免换个工作目录启动就变成另一份数据
     /// </summary>
@@ -80,7 +86,11 @@ public sealed class AtlasPaths
     /// </summary>
     public void EnsureWritable(ILogger logger)
     {
-        foreach (var directory in new[] { DataDirectory, CertsDirectory, UploadsDirectory })
+        foreach (var directory in new[]
+                 {
+                     DataDirectory, CertsDirectory, UploadsDirectory,
+                     CardExtensionsDirectory
+                 })
             Directory.CreateDirectory(directory);
 
         var probeFile = Path.Combine(DataDirectory, $".write-probe-{Guid.NewGuid():N}");

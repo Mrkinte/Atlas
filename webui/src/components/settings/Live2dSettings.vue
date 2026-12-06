@@ -420,10 +420,10 @@ onMounted(() => {
   </n-modal>
 
   <n-alert :bordered="false" class="live2d__alert" type="info">
-    更多 Live2D 模型，请前往
-    <a href="https://mrkinte.github.io/Atlas-Docs/docs/live2d.html" target="_blank">
-      https://mrkinte.github.io/Atlas-Docs/docs/live2d.html
-    </a>
+    获取更多 Live2D 模型，请前往
+    <n-a href="https://mrkinte.github.io/Live2D-Studio-Docs/docs/models.html" target="_blank">
+      https://mrkinte.github.io/Live2D-Studio-Docs/docs/models.html
+    </n-a>
     下载。
   </n-alert>
 

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Atlas.Extensions;
 using Atlas.Features.Backup.Contracts;
 using Atlas.Features.Backup.Migrations;
+using Atlas.Features.Extension;
 using Atlas.Features.Image;
 
 namespace Atlas.Features.Backup;
@@ -92,7 +93,23 @@ internal static class BackupManifestBuilder
         if (sections.HasFlag(BackupSection.Cards)) ValidateCards(manifest.Cards!);
         if (sections.HasFlag(BackupSection.Cards) && manifest.CardGroups is not null)
             ValidateCardGroups(manifest.CardGroups);
+        if (sections.HasFlag(BackupSection.Cards) && manifest.Extensions is not null)
+            ValidateExtensions(manifest.Extensions);
         if (sections.HasFlag(BackupSection.Images)) ValidateImages(manifest.Images!);
+    }
+
+    private static void ValidateExtensions(List<BackupExtension> extensions)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var extension in extensions)
+        {
+            if (extension is null
+                || !CardExtensionService.IsValidName(extension.Name))
+                throw new InvalidRequestException("备份中存在无效扩展名称");
+
+            if (!names.Add(extension.Name))
+                throw new InvalidRequestException($"备份中存在重复扩展：{extension.Name}");
+        }
     }
 
     private static void ValidateCardGroups(List<BackupCardGroup> groups)

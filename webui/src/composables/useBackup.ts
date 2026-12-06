@@ -20,6 +20,7 @@ export type BackupInspectResult = {
   cards: number;
   images: number;
   live2DConfigs: number;
+  extensions?: number;
 };
 
 export type BackupRestoreResult = {
@@ -28,6 +29,8 @@ export type BackupRestoreResult = {
   files: number;
   live2DConfigs: number;
   settings: boolean;
+  extensions: number;
+  extensionErrors?: string[];
 };
 
 function isBackupSection(value: string): value is BackupSection {

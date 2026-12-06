@@ -150,6 +150,7 @@ if (string.IsNullOrWhiteSpace(builder.Configuration[WebHostDefaults.ServerUrlsKe
 
 // 静态资源与前端路由兜底，必须位于路由与授权之前
 app.UseUploadStaticFiles();
+app.UseExtensionStaticFiles();
 app.UseSpaStaticFiles();
 app.UseSpaFallback();
 

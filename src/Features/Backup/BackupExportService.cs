@@ -4,6 +4,7 @@ using Atlas.Extensions;
 using Atlas.Features.Backup.Contracts;
 using Atlas.Features.Card;
 using Atlas.Features.Card.Entities;
+using Atlas.Features.Extension;
 using Atlas.Features.Image.Entities;
 using Atlas.Features.Live2D;
 using Atlas.Features.Live2D.Entities;
@@ -19,7 +20,8 @@ namespace Atlas.Features.Backup;
 public class BackupExportService(
     IFreeSql fsql,
     SettingsService settingsService,
-    AtlasPaths paths)
+    AtlasPaths paths,
+    CardExtensionService extensionService)
 {
     /// <summary>
     ///     生成备份 ZIP 并返回可异步读取的临时文件流，响应结束后自动删除
@@ -75,6 +77,8 @@ public class BackupExportService(
                     await using var target = entry.Open();
                     await source.CopyToAsync(target, ct);
                 }
+
+                await WriteExtensionPackagesAsync(archive, sections, ct);
             }
 
             return new FileStream(
@@ -89,6 +93,49 @@ public class BackupExportService(
         {
             if (File.Exists(tempPath)) File.Delete(tempPath);
             throw;
+        }
+    }
+
+    /// <summary>把已安装的扩展目录打成独立 ZIP 塞进备份包，恢复时直接安装</summary>
+    private async Task WriteExtensionPackagesAsync(
+        ZipArchive archive, BackupSection sections, CancellationToken ct)
+    {
+        if (!sections.HasFlag(BackupSection.Cards)) return;
+
+        foreach (var extension in extensionService.ListInstalled())
+        {
+            ct.ThrowIfCancellationRequested();
+
+            using var buffer = new MemoryStream();
+            using (var package = new ZipArchive(buffer, ZipArchiveMode.Create, true))
+            {
+                var files = Directory
+                    .EnumerateFiles(extension.Directory, "*", SearchOption.AllDirectories)
+                    .Order();
+
+                foreach (var file in files)
+                {
+                    var relative = ZipArchiveSafety.NormalizeRelativePath(
+                        Path.GetRelativePath(extension.Directory, file));
+                    var nestedEntry = package.CreateEntry(relative, CompressionLevel.Fastest);
+
+                    await using var source = File.OpenRead(file);
+                    await using var target = nestedEntry.Open();
+                    await source.CopyToAsync(target, ct);
+                }
+            }
+
+            if (buffer.Length > CardExtensionLimits.MaxArchiveBytes)
+                throw new InvalidRequestException(
+                    $"扩展 {extension.Info.Name} 打包后超过 20 MB，无法写入备份");
+
+            buffer.Position = 0;
+            var entry = archive.CreateEntry(
+                CardExtensionService.BackupEntryPath(extension.Info.Name),
+                CompressionLevel.Fastest);
+
+            await using var destination = entry.Open();
+            await buffer.CopyToAsync(destination, ct);
         }
     }
 
@@ -124,6 +171,12 @@ public class BackupExportService(
                     .ToListAsync(ct))
                 .Select(BackupCardGroup.FromEntity)
                 .ToList();
+
+            var extensions = extensionService.ListInstalled();
+            if (extensions.Count > 0)
+                manifest.Extensions = extensions
+                    .Select(it => new BackupExtension(it.Info.Name, it.Info.Version))
+                    .ToList();
         }
 
         if (sections.HasFlag(BackupSection.Images))

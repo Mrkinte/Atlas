@@ -21,7 +21,7 @@ type SectionOption = {
 };
 
 const SECTION_OPTIONS: SectionOption[] = [
-  { key: "cards", label: "卡片", desc: "首页卡片布局与卡片配置" },
+  { key: "cards", label: "卡片", desc: "首页卡片布局、卡片配置与扩展卡片包" },
   { key: "settings", label: "站点设置", desc: "标题、外观、页脚等站点配置" },
   { key: "images", label: "图库", desc: "上传的图片与图标" },
   { key: "live2d", label: "Live2D", desc: "看板娘开关、模型与行为配置" },
@@ -68,7 +68,9 @@ function sectionSummary(key: BackupSection): string {
 
   switch (key) {
     case "cards":
-      return `${result.cards} 张`;
+      return result.extensions
+        ? `${result.cards} 张 · ${result.extensions} 个扩展`
+        : `${result.cards} 张`;
     case "images":
       return `${result.images} 个`;
     case "live2d":
@@ -157,6 +159,10 @@ async function handleRestore() {
     restoreVisible.value = false;
     message.success(`恢复完成：${describeResult(result)}`);
 
+    if (result.extensionErrors?.length) {
+      message.warning(`部分扩展安装失败：${result.extensionErrors.join("；")}`);
+    }
+
     // 数据整体替换，刷新页面让配置与首页卡片重新加载
     setTimeout(() => window.location.reload(), 800);
   } finally {
@@ -167,7 +173,10 @@ async function handleRestore() {
 function describeResult(result: BackupRestoreResult): string {
   const parts: string[] = [];
   if (restoreSections.value.includes("settings")) parts.push("站点设置");
-  if (restoreSections.value.includes("cards")) parts.push(`${result.cards} 张卡片`);
+  if (restoreSections.value.includes("cards")) {
+    parts.push(`${result.cards} 张卡片`);
+    if (result.extensions > 0) parts.push(`${result.extensions} 个扩展`);
+  }
   if (restoreSections.value.includes("images")) parts.push(`${result.images} 个图库项`);
   if (restoreSections.value.includes("live2d")) parts.push(`${result.live2DConfigs} 个模型配置`);
   if (result.files > 0) parts.push(`${result.files} 个文件`);

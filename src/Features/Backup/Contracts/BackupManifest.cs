@@ -26,4 +26,7 @@ public class BackupManifest
     public List<BackupCardGroup>? CardGroups { get; set; }
 
     public List<BackupImageInfo>? Images { get; set; }
+
+    /// <summary>运行时安装的扩展卡片，包体随卡片分段一起导出</summary>
+    public List<BackupExtension>? Extensions { get; set; }
 }

@@ -3,6 +3,7 @@ using Atlas.Extensions;
 using Atlas.Features.Backup.Contracts;
 using Atlas.Features.Backup.Migrations;
 using Atlas.Features.Card.Entities;
+using Atlas.Features.Extension;
 using Atlas.Features.Image.Entities;
 using Atlas.Features.Live2D;
 using Atlas.Features.Live2D.Entities;
@@ -22,7 +23,8 @@ public class BackupRestoreService(
     SettingsService settingsService,
     SystemStatusRuntime systemStatus,
     AtlasPaths paths,
-    BackupManifestMigrator manifestMigrator)
+    BackupManifestMigrator manifestMigrator,
+    CardExtensionService extensionService)
 {
     public async Task<BackupRestoreResponse> RestoreAsync(
         IFormFile file,
@@ -53,9 +55,15 @@ public class BackupRestoreService(
 
             await ExtractFilesAsync(uploadEntries, ct);
             var response = await RestoreDatabaseAsync(manifest, sections, uploadEntries, ct);
+            var (extensions, extensionErrors) =
+                await RestoreExtensionsAsync(archive, sections, ct);
             DeleteUnreferencedFiles(uploadEntries.Keys, sections);
 
-            return response;
+            return response with
+            {
+                Extensions = extensions,
+                ExtensionErrors = extensionErrors
+            };
         }
         catch (InvalidDataException)
         {
@@ -316,7 +324,53 @@ public class BackupRestoreService(
             imageEntities.Count,
             entries.Count,
             live2DConfigEntities.Count,
-            settingsEntity is not null);
+            settingsEntity is not null,
+            0,
+            []);
+    }
+
+    /// <summary>
+    ///     扩展包恢复失败不影响卡片与站点数据，错误逐件收集后返回给前端提示
+    /// </summary>
+    private async Task<(int Installed, string[] Errors)> RestoreExtensionsAsync(
+        ZipArchive archive, BackupSection sections, CancellationToken ct)
+    {
+        if (!sections.HasFlag(BackupSection.Cards)) return (0, []);
+
+        var installed = 0;
+        var errors = new List<string>();
+
+        foreach (var entry in archive.Entries)
+        {
+            if (!CardExtensionService.TryParseBackupEntry(entry.FullName, out var name))
+                continue;
+
+            ct.ThrowIfCancellationRequested();
+
+            if (entry.Length <= 0 || entry.Length > CardExtensionLimits.MaxArchiveBytes)
+            {
+                errors.Add($"{name}：扩展包大小无效");
+                continue;
+            }
+
+            try
+            {
+                await using var source = entry.Open();
+                using var buffer = new MemoryStream();
+                await source.CopyToAsync(buffer, ct);
+                buffer.Position = 0;
+
+                await extensionService.InstallAsync(buffer, ct);
+                installed++;
+            }
+            catch (Exception e) when (e is InvalidRequestException or InvalidDataException
+                                          or IOException or UnauthorizedAccessException)
+            {
+                errors.Add($"{name}：{e.Message}");
+            }
+        }
+
+        return (installed, [.. errors]);
     }
 
     private async Task<SettingsEntity> BuildSettingsEntityAsync(

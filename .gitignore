@@ -14,6 +14,8 @@ src/obj
 src/wwwroot
 src/uploads
 src/certs
+src/card-extensions
+src/.extension-staging
 src/logs
 src/*.db
 
@@ -23,6 +25,9 @@ tests/atlas.Tests/obj
 
 # 打包渲染与日志目录
 .build/
+
+# 扩展卡片模板
+examples/card-extension-template/node_modules
 
 # 浏览器扩展
 extension/node_modules

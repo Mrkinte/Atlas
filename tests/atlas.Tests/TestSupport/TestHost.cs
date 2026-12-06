@@ -4,6 +4,7 @@ using Atlas.Features.Backup;
 using Atlas.Features.Backup.Migrations;
 using Atlas.Features.Database;
 using Atlas.Features.Demo;
+using Atlas.Features.Extension;
 using Atlas.Features.Settings;
 using Atlas.Features.SystemStatus;
 using FreeSql;
@@ -48,9 +49,11 @@ internal sealed class TestHost : IDisposable
             NullLogger<AppInitializer>.Instance);
         // 与 ServiceCollectionExtensions 相同的组合方式：门面组合导出、检查与恢复
         var migrator = new BackupManifestMigrator([]);
+        Extensions = new CardExtensionService(
+            Paths, NullLogger<CardExtensionService>.Instance);
         Backup = new BackupService(
-            new BackupExportService(Fsql, Settings, Paths),
-            new BackupRestoreService(Fsql, Settings, SystemStatus, Paths, migrator),
+            new BackupExportService(Fsql, Settings, Paths, Extensions),
+            new BackupRestoreService(Fsql, Settings, SystemStatus, Paths, migrator, Extensions),
             new BackupInspectService(migrator));
     }
 
@@ -70,6 +73,8 @@ internal sealed class TestHost : IDisposable
     public SettingsService Settings { get; }
 
     public AppInitializer Initializer { get; }
+
+    public CardExtensionService Extensions { get; }
 
     public BackupService Backup { get; }
 

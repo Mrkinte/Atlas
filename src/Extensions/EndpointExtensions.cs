@@ -4,6 +4,7 @@ using Atlas.Features.Backup;
 using Atlas.Features.Card;
 using Atlas.Features.Demo;
 using Atlas.Features.Docker;
+using Atlas.Features.Extension;
 using Atlas.Features.Https;
 using Atlas.Features.Image;
 using Atlas.Features.IpInfo;
@@ -34,6 +35,7 @@ public static class EndpointExtensions
         app.MapUpdateEndpoints();
         app.MapIpInfoEndpoints();
         app.MapDockerEndpoints();
+        app.MapCardExtensionEndpoints();
         return app;
     }
 
