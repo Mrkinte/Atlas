@@ -112,6 +112,7 @@ function handleShowHeaderLogo(value: boolean) {
           :maxlength="SITE_TITLE_MAX_LENGTH"
           placeholder="网站标题"
           show-count
+          style="width: 240px"
           @blur="saveSiteSettings({ siteTitle })"
           @keydown.enter="saveSiteSettings({ siteTitle })"
         />
@@ -131,6 +132,7 @@ function handleShowHeaderLogo(value: boolean) {
           :maxlength="SITE_SUBTITLE_MAX_LENGTH"
           placeholder="例如：Powered by marjin"
           show-count
+          style="width: 240px"
           @blur="saveSiteSettings({ siteSubtitle })"
           @keydown.enter="saveSiteSettings({ siteSubtitle })"
         />
@@ -150,6 +152,7 @@ function handleShowHeaderLogo(value: boolean) {
           :maxlength="FOOTER_TEXT_MAX_LENGTH"
           placeholder="例如：Powered by marjin"
           show-count
+          style="width: 240px"
           @blur="saveSiteSettings({ footerText })"
           @keydown.enter="saveSiteSettings({ footerText })"
         />

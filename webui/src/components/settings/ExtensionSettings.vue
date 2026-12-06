@@ -169,7 +169,7 @@ onMounted(() => {
 
   <n-alert :bordered="false" class="extension-note" type="info">
     获取更多卡片扩展，请前往
-    <n-a href="https://mrkinte.github.io/Atlas-Docs/docs/features/extension-cards.html" target="_blank">
+    <n-a href="https://mrkinte.github.io/Atlas-Docs/docs/features/card-extensions.html" target="_blank">
       https://mrkinte.github.io/Atlas-Docs/docs/features/extension-cards.html
     </n-a>
     下载。
