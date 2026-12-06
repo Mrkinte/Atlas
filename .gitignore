@@ -28,9 +28,10 @@ tests/atlas.Tests/obj
 
 # 扩展卡片模板
 examples/card-extension-template/node_modules
+examples/card-extension-template/dist
 
 # 浏览器扩展
-extension/node_modules
-extension/dist
-extension/.vite
-extension/artifacts
+browser-extension/node_modules
+browser-extension/dist
+browser-extension/.vite
+browser-extension/artifacts
