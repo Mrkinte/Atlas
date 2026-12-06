@@ -151,7 +151,6 @@ onMounted(() => {
                   :disabled="removing !== null"
                   :loading="removing === extension.name"
                   secondary
-                  size="small"
                   type="error"
                 >
                   卸载

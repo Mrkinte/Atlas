@@ -56,7 +56,7 @@ const menuOptions: MenuOption[] = [
     icon: iconConverter(Grid24Regular),
   },
   {
-    label: "扩展卡片",
+    label: "卡片扩展",
     key: "extensions",
     icon: iconConverter(PuzzlePiece24Regular),
   },
