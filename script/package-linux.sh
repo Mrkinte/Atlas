@@ -117,6 +117,22 @@ mkdir -p "$BUILD_DIR/fpk/app/server"
 rsync -a --exclude '*.pdb' --exclude '*.dbg' "$PAYLOAD/" "$BUILD_DIR/fpk/app/server/"
 sed -i -e "s/@VERSION@/$VERSION/" -e "s/@FPK_PLATFORM@/$FPK_PLATFORM/" "$BUILD_DIR/fpk/manifest.in"
 mv "$BUILD_DIR/fpk/manifest.in" "$BUILD_DIR/fpk/manifest"
+
+UPDATE_FILE="$ROOT_DIR/script/UPDATE.md"
+[ -f "$UPDATE_FILE" ] || die "未找到发布说明: $UPDATE_FILE"
+# 发布说明是 fpk 更新内容的唯一来源；去掉注释和首尾空行，正文原样写入三引号多行值
+CHANGELOG="$(
+    sed '/<!--/,/-->/d' "$UPDATE_FILE" \
+        | sed -e 's/[[:space:]]*$//' \
+        | awk '
+            NF { started = 1 }
+            started { lines[++n] = $0; if (NF) last = n }
+            END { for (i = 1; i <= last; i++) print lines[i] }
+        '
+)"
+if [ -n "$CHANGELOG" ]; then
+    printf 'changelog                  = """%s"""\n' "$CHANGELOG" >> "$BUILD_DIR/fpk/manifest"
+fi
 if [ -n "$KEY" ]; then
     (cd "$BUILD_DIR/fpk" && fnpack build --key "$KEY" --cert "$CERT")
 else

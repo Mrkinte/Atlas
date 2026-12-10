@@ -4,7 +4,7 @@
 #
 # 版本号唯一来源是 git tag（vX.Y.Z），解析规则与仓库根目录 Directory.Build.targets 保持一致。
 # 本脚本只负责版本计算与推送标签，编译、打包全部由 GitHub Actions 完成：
-#   - 开发版推送 dev-<时间戳> 标签，产物仅上传到 Actions Artifacts，不同步 AtomGit；
+#   - 开发版推送 vX.Y.Z-dev-<时间戳> 标签，产物仅上传到 Actions Artifacts，不同步 AtomGit；
 #   - 正式版先把 script/UPDATE.md 提交为 chore(release): vX.Y.Z 的标记提交，
 #     再推送 main 与 vX.Y.Z 标签，由 Actions 打包并发布 Release。
 #
@@ -87,21 +87,26 @@ require_git() {
 }
 
 last_tag() {
-    git describe --tags --match 'v*' --abbrev=0 2>/dev/null || true
+    git describe --tags --exclude '*-dev-*' --match 'v*' --abbrev=0 2>/dev/null || true
 }
 
 dev_version() {
     local tag
-    if tag="$(git describe --tags --exact-match --match 'v*' HEAD 2>/dev/null)"; then
+    if tag="$(git describe --tags --exact-match --exclude '*-dev-*' --match 'v*' HEAD 2>/dev/null)"; then
         printf '%s\n' "${tag#v}"
         return 0
     fi
     tag="$(last_tag)"
-    if [ -n "$tag" ]; then
-        printf '%s\n' "${tag#v}-dev"
-    else
+    if [ -z "$tag" ]; then
         printf '0.0.0-dev\n'
+        return 0
     fi
+    if [ -z "$(git log --format=%s "${tag}..HEAD")" ]; then
+        printf '%s-dev\n' "${tag#v}"
+        return 0
+    fi
+    compute_next_version "$tag"
+    printf '%s-dev\n' "$NEXT_VERSION"
 }
 
 check_release_env() {
@@ -133,8 +138,34 @@ update_changelog() {
     log "已提交更新日志：chore(release): v${version}"
 }
 
+# 按 conventional commits 推断 tag 之后的下一个版本，结果写入 BUMP / NEXT_VERSION
+compute_next_version() {
+    local tag="$1" range base major minor patch subjects subject_log
+
+    range="${tag}..HEAD"
+    base="${tag#v}"
+    base="${base%%-*}"
+    IFS=. read -r major minor patch <<<"$base"
+    major="${major:-0}"
+    minor="${minor:-0}"
+    patch="${patch:-0}"
+
+    subjects="$(git log --format=%s "$range")"
+    subject_log="$(git log --format='%s%n%b' "$range")"
+    if grep -qE 'BREAKING CHANGE|^[[:alnum:]_()-]+!:' <<<"$subject_log"; then
+        BUMP="major"
+        NEXT_VERSION="$((major + 1)).0.0"
+    elif grep -qE '^feat' <<<"$subjects"; then
+        BUMP="minor"
+        NEXT_VERSION="${major}.$((minor + 1)).0"
+    else
+        BUMP="patch"
+        NEXT_VERSION="${major}.${minor}.$((patch + 1))"
+    fi
+}
+
 compute_release_version() {
-    local tag range base major minor patch subjects subject_log
+    local tag range
 
     tag="$(last_tag)"
     if [ -z "$tag" ]; then
@@ -155,29 +186,7 @@ compute_release_version() {
 
     BASE_TAG="$tag"
     RANGE="$range"
-    base="${tag#v}"
-    base="${base%%-*}"
-    IFS=. read -r major minor patch <<<"$base"
-    major="${major:-0}"
-    minor="${minor:-0}"
-    patch="${patch:-0}"
-
-    subjects="$(git log --format=%s "$range")"
-    subject_log="$(git log --format='%s%n%b' "$range")"
-    if grep -qE 'BREAKING CHANGE|^[[:alnum:]_()-]+!:' <<<"$subject_log"; then
-        BUMP="major"
-        major=$((major + 1))
-        minor=0
-        patch=0
-    elif grep -qE '^feat' <<<"$subjects"; then
-        BUMP="minor"
-        minor=$((minor + 1))
-        patch=0
-    else
-        BUMP="patch"
-        patch=$((patch + 1))
-    fi
-    NEXT_VERSION="${major}.${minor}.${patch}"
+    compute_next_version "$tag"
 }
 
 # ---------------------------------------------------------------------------
@@ -257,6 +266,11 @@ fi
 
 VERSION="$(dev_version)"
 
+# dev 仓库没有 v* 标签，Actions 无法从 git 推断基础版本，必须在这里固定下来
+if [ "$VERSION" = "0.0.0-dev" ]; then
+    die "本地缺少 vX.Y.Z 标签，无法确定开发版基础版本（先执行 git fetch --tags）"
+fi
+
 log "开发版模式"
 log "当前分支：$(git branch --show-current)"
 log "最近标签：$(last_tag)"
@@ -273,7 +287,7 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     die "工作区有未提交改动，请先提交后再触发开发版构建"
 fi
 
-DEV_TAG="dev-$(date -u +%Y%m%d-%H%M%S)"
+DEV_TAG="v${VERSION%-dev}-dev-$(date -u +%Y%m%d-%H%M%S)"
 if git rev-parse -q --verify "refs/tags/${DEV_TAG}" >/dev/null; then
     die "标签 ${DEV_TAG} 已存在"
 fi

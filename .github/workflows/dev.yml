@@ -1,18 +1,14 @@
-# 开发版构建：推送 dev-* 标签触发，产物只上传到 Actions Artifacts，
+# 开发版构建：推送 v*-dev-* 标签触发，产物只上传到 Actions Artifacts，
 # 不创建 GitHub Release，也不同步 AtomGit。
 #
-# 版本号规则与 Directory.Build.targets 一致：dev-* 标签不匹配 v*，
-# 因此产物版本为最近一个 vX.Y.Z 标签的「X.Y.Z-dev」。
-#
-# 打包脚本只接受纯 X.Y.Z，因此 deb/fpk/tar.gz 使用基础版本号命名，
-# 仅作为本次运行的可下载制品，不代表正式版本。
+# 标签形如 v1.6.0-dev-20261210-223000，基础版本直接从标签读取。
 
 name: dev
 
 on:
   push:
     tags:
-      - "dev-*"
+      - "v*-dev-*"
 
 concurrency:
   group: dev-${{ github.ref }}
@@ -26,21 +22,15 @@ jobs:
       dev_version: ${{ steps.version.outputs.dev_version }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          # 版本号由 Directory.Build.targets 从 git tag 解析，浅克隆会退化成 0.0.0-dev
-          fetch-depth: 0
 
       - name: 解析版本
         id: version
         run: |
-          base_tag="$(git describe --tags --match 'v*' --abbrev=0 2>/dev/null || true)"
-          if [ -n "$base_tag" ]; then
-              base="${base_tag#v}"
+          # 标签直接携带基础版本，例如 v1.6.0-dev-20261210-223000
+          if [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-dev-[0-9]{8}-[0-9]{6}$ ]]; then
+              base="${BASH_REMATCH[1]}"
           else
-              base="0.0.0"
-          fi
-          if ! [[ "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "最近标签 ${base_tag} 不是 vX.Y.Z 格式" >&2
+              echo "::error::开发版标签格式应为 vX.Y.Z-dev-时间戳，当前为 ${GITHUB_REF_NAME}"
               exit 1
           fi
           echo "version=${base}" >> "$GITHUB_OUTPUT"
@@ -71,7 +61,9 @@ jobs:
         run: npm run build
 
       - name: 后端单元测试
-        run: dotnet test tests/atlas.Tests/atlas.Tests.csproj -c Release --nologo
+        env:
+          DEV_VERSION: ${{ steps.version.outputs.dev_version }}
+        run: dotnet test tests/atlas.Tests/atlas.Tests.csproj -c Release -p:AtlasVersion="$DEV_VERSION" --nologo
 
       - uses: actions/upload-artifact@v4
         with:
@@ -94,9 +86,6 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          # 程序集版本由 git tag 解析，浅克隆会让产物里的版本退化成 0.0.0-dev
-          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -113,7 +102,9 @@ jobs:
           path: src/wwwroot
 
       - name: 发布后端
-        run: dotnet publish src/atlas.csproj -r "${{ matrix.rid }}" -c Release -o "bin/${{ matrix.rid }}" --nologo
+        env:
+          DEV_VERSION: ${{ needs.build.outputs.dev_version }}
+        run: dotnet publish src/atlas.csproj -r "${{ matrix.rid }}" -c Release -o "bin/${{ matrix.rid }}" -p:AtlasVersion="$DEV_VERSION" --nologo
 
       - uses: actions/upload-artifact@v4
         with:
@@ -152,6 +143,17 @@ jobs:
         with:
           name: dev-bin-linux-arm64
           path: bin/linux-arm64
+
+      - name: 校验二进制版本
+        run: |
+          chmod +x bin/linux-x64/atlas
+          actual="$(bin/linux-x64/atlas --version)"
+          actual="${actual#atlas }"
+          echo "二进制版本：${actual}，打包版本：${VERSION}"
+          case "$actual" in
+              "$VERSION"|"$VERSION"-*) ;;
+              *) echo "::error::二进制版本 ${actual} 与打包版本 ${VERSION} 不一致"; exit 1 ;;
+          esac
 
       - name: 写入签名材料
         env:
@@ -220,8 +222,6 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -244,9 +244,11 @@ jobs:
 
       - name: 发布后端
         shell: pwsh
+        env:
+          DEV_VERSION: ${{ needs.build.outputs.dev_version }}
         run: |
           Remove-Item -Recurse -Force bin-win -ErrorAction SilentlyContinue
-          dotnet publish src/atlas.csproj -r win-x64 -c Release -o bin-win --nologo
+          dotnet publish src/atlas.csproj -r win-x64 -c Release -o bin-win -p:AtlasVersion="$env:DEV_VERSION" --nologo
 
       - name: 安装 Inno Setup
         shell: pwsh

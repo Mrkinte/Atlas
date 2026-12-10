@@ -11,6 +11,8 @@ concurrency:
 
 jobs:
   build:
+    # 开发版标签也以 v 开头，这里只放行纯 vX.Y.Z
+    if: ${{ !contains(github.ref_name, '-dev-') }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}

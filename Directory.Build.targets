@@ -15,7 +15,13 @@
             BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo"
             Condition="'$(AtlasVersionResolved)' != 'true'">
 
+        <!-- CI 已解析版本时直接使用，避免构建作业重复依赖 git tag -->
+        <PropertyGroup Condition="'$(AtlasVersion)' != ''">
+            <_AtlasComputedVersion>$(AtlasVersion)</_AtlasComputedVersion>
+        </PropertyGroup>
+
         <Exec Command="git describe --tags --exact-match --match &quot;v*&quot; HEAD"
+              Condition="'$(AtlasVersion)' == ''"
               WorkingDirectory="$(MSBuildThisFileDirectory)"
               ConsoleToMSBuild="true"
               StandardOutputImportance="low"
@@ -27,6 +33,7 @@
         </Exec>
 
         <Exec Command="git describe --tags --match &quot;v*&quot; --abbrev=0"
+              Condition="'$(AtlasVersion)' == ''"
               WorkingDirectory="$(MSBuildThisFileDirectory)"
               ConsoleToMSBuild="true"
               StandardOutputImportance="low"
@@ -41,9 +48,11 @@
         <PropertyGroup>
             <_AtlasExactVersion>$([System.Text.RegularExpressions.Regex]::Match('$(_AtlasExactTagOutput)', 'v([0-9]+\.[0-9]+\.[0-9]+)').Groups[1].Value)</_AtlasExactVersion>
             <_AtlasBaseVersion>$([System.Text.RegularExpressions.Regex]::Match('$(_AtlasBaseTagOutput)', 'v([0-9]+\.[0-9]+\.[0-9]+)').Groups[1].Value)</_AtlasBaseVersion>
+            <!-- 开发版标签也以 v 开头，只有纯 vX.Y.Z 才算正式标签 -->
+            <_AtlasExactIsRelease>$([System.Text.RegularExpressions.Regex]::IsMatch('$(_AtlasExactTagOutput)', '^\s*v[0-9]+\.[0-9]+\.[0-9]+\s*$'))</_AtlasExactIsRelease>
         </PropertyGroup>
 
-        <PropertyGroup Condition="'$(_AtlasExactTagExitCode)' == '0' and '$(_AtlasExactVersion)' != ''">
+        <PropertyGroup Condition="'$(_AtlasExactIsRelease)' == 'True' and '$(_AtlasExactVersion)' != ''">
             <_AtlasComputedVersion>$(_AtlasExactVersion)</_AtlasComputedVersion>
         </PropertyGroup>
 
