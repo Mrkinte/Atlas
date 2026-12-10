@@ -41,7 +41,7 @@ public static class ServiceCollectionExtensions
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .Configure<JwtKeyProvider>((options, keyProvider) =>
+            .Configure<JwtKeyProvider, DeploymentMode>((options, keyProvider, deploymentMode) =>
             {
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
@@ -60,7 +60,11 @@ public static class ServiceCollectionExtensions
                 {
                     OnMessageReceived = context =>
                     {
+                        // 网关部署的 Cookie 会话必须同时是网关转发请求。端口直连不校验网关身份，
+                        // 升级前签发的令牌又在浏览器里，否则可以直接绕过网关进入设置页
                         if (string.IsNullOrEmpty(context.Token)
+                            && (deploymentMode != DeploymentMode.Gateway
+                                || AuthRoleService.IsGatewayRequest(context.HttpContext))
                             && context.Request.Cookies.TryGetValue(
                                 AuthCookie.NameFor(context.Request), out var token))
                             context.Token = token;
