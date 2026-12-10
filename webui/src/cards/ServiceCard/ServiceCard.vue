@@ -58,14 +58,14 @@ const probeTitle = computed(() => {
   if (entry.state === "probing") return "正在探测连通性";
   if (entry.state === "online") {
     return entry.via === "server"
-      ? `经 NAS 探测可达，延迟 ${entry.latencyMs}ms；不代表当前设备可直接访问`
+      ? `经 Atlas 后端探测可达，延迟 ${entry.latencyMs}ms；不代表当前设备可直接访问`
       : `可达，延迟 ${entry.latencyMs}ms`;
   }
   if (entry.reason === "mixed-content") {
     return "当前页面为 HTTPS，浏览器禁止探测 HTTP 服务；请改用 HTTPS 地址，或通过 HTTP 访问 Atlas";
   }
   const reason = entry.reason === "timeout" ? "探测超时" : "无法连接";
-  return entry.via === "server" ? `${reason}（由 NAS 探测）` : reason;
+  return entry.via === "server" ? `${reason}（由 Atlas 后端探测）` : reason;
 });
 
 /** 手动模式候选网址，过滤掉非法值 */
@@ -125,10 +125,15 @@ function handleSelectUrl(key: string) {
   >
     <div class="service-card__trigger" @click="handleCardClick">
       <!-- 状态角标浮在右上角，不占正文空间 -->
-      <div v-if="hasProbe" :class="probeClass" :title="probeTitle" class="service-card__probe">
-        <span class="service-card__probe-dot" />
-        <span class="service-card__probe-text">{{ probeLabel }}</span>
-      </div>
+      <n-tooltip>
+        <template #trigger>
+          <div v-if="hasProbe" :class="probeClass" class="service-card__probe">
+            <span class="service-card__probe-dot" />
+            <span class="service-card__probe-text">{{ probeLabel }}</span>
+          </div>
+        </template>
+        {{ probeTitle }}
+      </n-tooltip>
       <n-tooltip placement="bottom">
         <template #trigger>
           <n-card
