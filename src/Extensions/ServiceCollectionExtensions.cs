@@ -14,6 +14,7 @@ using Atlas.Features.Https;
 using Atlas.Features.Image;
 using Atlas.Features.IpInfo;
 using Atlas.Features.Live2D;
+using Atlas.Features.Probe;
 using Atlas.Features.Settings;
 using Atlas.Features.SystemStatus;
 using Atlas.Features.Update;
@@ -204,6 +205,16 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FaviconService>();
         services.AddImageJsonContext();
         services.AddHttpClient();
+
+        services.AddScoped<ProbeService>();
+        services.AddProbeJsonContext();
+        services.AddHttpClient(ProbeService.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                // 不跟随后端探测的 3xx，避免通过重定向访问未校验的地址
+                AllowAutoRedirect = false,
+                ConnectTimeout = TimeSpan.FromSeconds(3)
+            });
 
         services.AddScoped<SettingsService>();
         services.AddSettingsJsonContext();

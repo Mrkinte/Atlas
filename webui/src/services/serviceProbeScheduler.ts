@@ -1,10 +1,14 @@
 import type { PlatformCardRequired } from "@/cards/types.ts";
-import type { ProbeFailureReason, ServiceProbeResult } from "@/cards/ServiceCard/probe.ts";
+import type {
+  ProbeFailureReason,
+  ProbeSource,
+  ServiceProbeResult,
+} from "@/cards/ServiceCard/probe.ts";
 
 export type ServiceProbeEntry =
   | { state: "probing" }
-  | { state: "online"; latencyMs: number }
-  | { state: "offline"; reason: Exclude<ProbeFailureReason, "aborted"> };
+  | { state: "online"; latencyMs: number; via?: ProbeSource }
+  | { state: "offline"; reason: Exclude<ProbeFailureReason, "aborted">; via?: ProbeSource };
 
 /** 可注入替换以便测试 */
 export type ProbeFn = (url: string, signal?: AbortSignal) => Promise<ServiceProbeResult>;
@@ -81,10 +85,11 @@ export function createServiceProbeScheduler(
       options.onEntry(
         cardId,
         result.state === "online"
-          ? { state: "online", latencyMs: result.latencyMs }
+          ? { state: "online", latencyMs: result.latencyMs, ...(result.via ? { via: result.via } : {}) }
           : {
               state: "offline",
               reason: result.reason === "aborted" ? "unreachable" : result.reason,
+              ...(result.via ? { via: result.via } : {}),
             },
       );
     });

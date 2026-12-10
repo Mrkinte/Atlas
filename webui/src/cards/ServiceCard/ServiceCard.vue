@@ -32,13 +32,23 @@ const probeLabel = computed(() => {
   const entry = probe?.value;
   if (!entry) return "";
   if (entry.state === "probing") return "…";
-  if (entry.state === "online") return `${entry.latencyMs}ms`;
+  if (entry.state === "online") {
+    return entry.via === "server" ? `NAS ${entry.latencyMs}ms` : `${entry.latencyMs}ms`;
+  }
+  if (entry.reason === "mixed-content") return "受限";
   return entry.reason === "timeout" ? "超时" : "不可达";
 });
 
 const probeClass = computed(() => {
-  const state = probe?.value?.state;
-  return state ? `service-card__probe--${state}` : "";
+  const entry = probe?.value;
+  if (!entry) return "";
+  if (entry.state === "online" && entry.via === "server") {
+    return "service-card__probe--server";
+  }
+  if (entry.state === "offline" && entry.reason === "mixed-content") {
+    return "service-card__probe--blocked";
+  }
+  return `service-card__probe--${entry.state}`;
 });
 
 /** 宽度不足时补充状态含义 */
@@ -46,8 +56,16 @@ const probeTitle = computed(() => {
   const entry = probe?.value;
   if (!entry) return "";
   if (entry.state === "probing") return "正在探测连通性";
-  if (entry.state === "online") return `可达，延迟 ${entry.latencyMs}ms`;
-  return entry.reason === "timeout" ? "探测超时" : "无法连接";
+  if (entry.state === "online") {
+    return entry.via === "server"
+      ? `经 NAS 探测可达，延迟 ${entry.latencyMs}ms；不代表当前设备可直接访问`
+      : `可达，延迟 ${entry.latencyMs}ms`;
+  }
+  if (entry.reason === "mixed-content") {
+    return "当前页面为 HTTPS，浏览器禁止探测 HTTP 服务；请改用 HTTPS 地址，或通过 HTTP 访问 Atlas";
+  }
+  const reason = entry.reason === "timeout" ? "探测超时" : "无法连接";
+  return entry.via === "server" ? `${reason}（由 NAS 探测）` : reason;
 });
 
 /** 手动模式候选网址，过滤掉非法值 */
@@ -211,6 +229,20 @@ function handleSelectUrl(key: string) {
 
 .service-card__probe--offline .service-card__probe-dot {
   background-color: #d03050;
+}
+
+/* 由 Atlas 主机兜底探测，不能等同于访问者设备可达 */
+.service-card__probe--server .service-card__probe-dot {
+  background-color: #2080f0;
+}
+
+.service-card__probe--server .service-card__probe-text {
+  max-width: 6em;
+}
+
+/* 浏览器策略导致无法探测，与真正的离线区分开 */
+.service-card__probe--blocked .service-card__probe-dot {
+  background-color: #f0a020;
 }
 
 .service-card__probe-text {

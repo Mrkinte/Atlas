@@ -1,16 +1,21 @@
 import type { ServiceCardConfig } from "@/cards/ServiceCard/config.ts";
 import { isValidHttpUrl, resolveAutoServiceUrl } from "@/cards/ServiceCard/target.ts";
+import { API_BASE } from "@/utils/basePath.ts";
 
 export const PROBE_TIMEOUT_MS = 5000;
 
 /** 取中位数，削弱单次网络抖动 */
 const PROBE_SAMPLES = 3;
 
-/** aborted 表示主动取消，不用于展示 */
-export type ProbeFailureReason = "timeout" | "unreachable" | "aborted";
+/** aborted 表示主动取消，不用于展示；mixed-content 属于浏览器安全策略限制，与网络状态无关 */
+export type ProbeFailureReason = "timeout" | "unreachable" | "aborted" | "mixed-content";
+
+/** server 表示结果来自 Atlas 所在主机的兜底探测，不代表访问者设备可直接访问 */
+export type ProbeSource = "server";
 
 export type ServiceProbeResult =
-  { state: "online"; latencyMs: number } | { state: "offline"; reason: ProbeFailureReason };
+  | { state: "online"; latencyMs: number; via?: ProbeSource }
+  | { state: "offline"; reason: ProbeFailureReason; via?: ProbeSource };
 
 /** 手动模式取第一个合法网址，即卡片默认打开的目标 */
 export function resolveProbeTarget(config: Partial<ServiceCardConfig>): string | null {
@@ -37,8 +42,19 @@ function median(values: number[]): number {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
+/** HTTPS 页面请求 HTTP 地址会被浏览器按混合活动内容拦截，请求根本发不出去 */
+function isMixedContentTarget(url: string): boolean {
+  return (
+    typeof window !== "undefined"
+    && window.location.protocol === "https:"
+    && new URL(url).protocol === "http:"
+  );
+}
+
 /** no-cors 不要求目标配置 CORS，但响应不可读，请求完成即视为可达 */
-export async function probeService(url: string, signal?: AbortSignal): Promise<ServiceProbeResult> {
+async function probeInBrowser(url: string, signal?: AbortSignal): Promise<ServiceProbeResult> {
+  if (isMixedContentTarget(url)) return { state: "offline", reason: "mixed-content" };
+
   const latencies: number[] = [];
 
   for (let index = 0; index < PROBE_SAMPLES; index += 1) {
@@ -73,4 +89,58 @@ export async function probeService(url: string, signal?: AbortSignal): Promise<S
   }
 
   return { state: "online", latencyMs: Math.round(median(latencies)) };
+}
+
+type ServerProbeResponse = {
+  reachable?: boolean;
+  latencyMs?: number;
+  reason?: string;
+};
+
+/** 返回 null 表示兜底接口不可用，调用方保留前端探测结果 */
+async function probeViaServer(
+  url: string,
+  signal?: AbortSignal,
+): Promise<ServiceProbeResult | null> {
+  try {
+    const response = await fetch(`${API_BASE}/api/probe`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url }),
+      signal,
+    });
+    if (!response.ok) return null;
+
+    const data = (await response.json()) as ServerProbeResponse;
+    if (data.reachable) {
+      return {
+        state: "online",
+        latencyMs: Math.max(0, Math.round(data.latencyMs ?? 0)),
+        via: "server",
+      };
+    }
+
+    return {
+      state: "offline",
+      reason: data.reason === "timeout" ? "timeout" : "unreachable",
+      via: "server",
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 浏览器优先。只有浏览器本身禁止请求（混合内容）或请求直接失败时才让主机兜底，
+ * 超时不兜底，避免离线卡片额外等一整轮
+ */
+export async function probeService(
+  url: string,
+  signal?: AbortSignal,
+): Promise<ServiceProbeResult> {
+  const result = await probeInBrowser(url, signal);
+  if (result.state === "online") return result;
+  if (result.reason !== "mixed-content" && result.reason !== "unreachable") return result;
+
+  return (await probeViaServer(url, signal)) ?? result;
 }

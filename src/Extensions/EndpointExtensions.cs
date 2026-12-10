@@ -9,6 +9,7 @@ using Atlas.Features.Https;
 using Atlas.Features.Image;
 using Atlas.Features.IpInfo;
 using Atlas.Features.Live2D;
+using Atlas.Features.Probe;
 using Atlas.Features.Settings;
 using Atlas.Features.Settings.Entities;
 using Atlas.Features.SystemStatus;
@@ -37,6 +38,7 @@ public static class EndpointExtensions
         app.MapIpInfoEndpoints();
         app.MapDockerEndpoints();
         app.MapCardExtensionEndpoints();
+        app.MapProbeEndpoints();
         return app;
     }
 

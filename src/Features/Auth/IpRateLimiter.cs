@@ -9,6 +9,8 @@ public static class IpRateLimitPolicies
     public const string Auth = "auth";
 
     public const string Refresh = "refresh";
+
+    public const string Probe = "probe";
 }
 
 public sealed record IpRateLimitMetadata(string Policy);
@@ -64,7 +66,8 @@ public sealed class IpRateLimiter
         new(StringComparer.Ordinal)
         {
             [IpRateLimitPolicies.Auth] = new Definition(10, TimeSpan.FromMinutes(1)),
-            [IpRateLimitPolicies.Refresh] = new Definition(30, TimeSpan.FromMinutes(1))
+            [IpRateLimitPolicies.Refresh] = new Definition(30, TimeSpan.FromMinutes(1)),
+            [IpRateLimitPolicies.Probe] = new Definition(300, TimeSpan.FromMinutes(1))
         };
 
     private readonly object _sync = new();
