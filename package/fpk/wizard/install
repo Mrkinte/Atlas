@@ -1,5 +1,53 @@
 [
   {
+    "stepTitle": "部署方式",
+    "items": [
+      {
+        "field": "wizard_deployment",
+        "initValue": "gateway",
+        "label": "部署方式",
+        "type": "radio",
+        "options": [
+          {
+            "label": "飞牛网关（推荐）",
+            "value": "gateway"
+          },
+          {
+            "label": "独立部署",
+            "value": "standalone"
+          }
+        ],
+        "rules": [
+          {
+            "message": "请选择部署方式",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "tips",
+        "helpText": "飞牛网关：由 fnOS 校验登录身份，Atlas 不再开放密码登录。"
+      },
+      {
+        "type": "tips",
+        "helpText": " "
+      },
+      {
+        "type": "tips",
+        "helpText": "独立部署：使用 Atlas 账号密码登录。"
+      },
+      {
+        "type": "tips",
+        "helpText": "独立部署默认用户名：atlas"
+      },
+      {
+        "type": "tips",
+        "helpText": "独立部署默认密码：atlas@admin"
+      }
+    ]
+  },
+  {
+    "stepTitle": "访问端口",
     "items": [
       {
         "field": "wizard_port",
@@ -16,47 +64,16 @@
       },
       {
         "type": "tips",
-        "helpText": "端口主要用于匿名访问（仅首页）、浏览器扩展插件快捷创建卡片"
-      },
-      {
-        "field": "wizard_deployment",
-        "initValue": "gateway",
-        "label": "访问方式",
-        "type": "radio",
-        "options": [
-          {
-            "label": "飞牛网关（推荐）",
-            "value": "gateway"
-          },
-          {
-            "label": "独立部署",
-            "value": "standalone"
-          }
-        ],
-        "rules": [
-          {
-            "message": "请选择访问方式",
-            "required": true
-          }
-        ]
+        "helpText": "端口主要用于匿名访问和浏览器扩展。"
       },
       {
         "type": "tips",
-        "helpText": "飞牛网关：由 fnOS 校验登录身份，Atlas 不再开放密码登录。"
+        "helpText": "匿名访问：无需从飞牛桌面点击，直接打开首页，但仅能查看公开的卡片，无法编辑。"
       },
       {
         "type": "tips",
-        "helpText": "独立部署：使用 Atlas 账号密码登录。默认用户名：atlas默认密码：atlas@admin"
-      },
-      {
-        "type": "tips",
-        "helpText": "独立部署默认用户名：atlas"
-      },
-      {
-        "type": "tips",
-        "helpText": "独立部署默认密码：atlas@admin"
+        "helpText": "浏览器扩展：通过Chrome、Edge、Firefox浏览器插件，快速创建卡片或导入书签，具体请查阅文档。"
       }
-    ],
-    "stepTitle": "安装设置"
+    ]
   }
 ]
