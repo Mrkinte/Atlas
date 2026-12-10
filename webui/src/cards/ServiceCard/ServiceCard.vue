@@ -32,9 +32,7 @@ const probeLabel = computed(() => {
   const entry = probe?.value;
   if (!entry) return "";
   if (entry.state === "probing") return "…";
-  if (entry.state === "online") {
-    return entry.via === "server" ? `NAS ${entry.latencyMs}ms` : `${entry.latencyMs}ms`;
-  }
+  if (entry.state === "online") return `${entry.latencyMs}ms`;
   if (entry.reason === "mixed-content") return "受限";
   return entry.reason === "timeout" ? "超时" : "不可达";
 });
@@ -125,9 +123,9 @@ function handleSelectUrl(key: string) {
   >
     <div class="service-card__trigger" @click="handleCardClick">
       <!-- 状态角标浮在右上角，不占正文空间 -->
-      <n-tooltip>
+      <n-tooltip v-if="hasProbe">
         <template #trigger>
-          <div v-if="hasProbe" :class="probeClass" class="service-card__probe">
+          <div :class="probeClass" class="service-card__probe">
             <span class="service-card__probe-dot" />
             <span class="service-card__probe-text">{{ probeLabel }}</span>
           </div>
