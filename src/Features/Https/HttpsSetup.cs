@@ -7,10 +7,13 @@ namespace Atlas.Features.Https;
 /// </summary>
 public static class HttpsSetup
 {
-    public static void AddHttps(this WebApplicationBuilder builder, AtlasPaths paths)
+    public static void AddHttps(this WebApplicationBuilder builder, AtlasPaths paths, bool allowHttps)
     {
         var configStore = new HttpsConfigStore(paths.CertsDirectory);
+        // 网关部署下历史配置可能仍为启用：强制关闭，避免残留的 HTTPS 监听与证书能力
         var config = configStore.Load();
+        if (!allowHttps) config = config with { Enabled = false };
+
         var certificateStore = CertificateStore.Create(paths.CertsDirectory);
 
         builder.Services.AddSingleton(configStore);

@@ -14,6 +14,15 @@ public static class JwtDefaults
 
     // 密码版本声明，改密后 +1，校验端比对不一致即失效
     public const string PasswordVersionClaim = "pwd_ver";
+
+    // 浏览器扩展令牌：长期有效，仅允许卡片写入，版本号随重新生成自增
+    public const int ExtensionTokenExpiresDays = 365;
+
+    public const string ExtensionScopeClaim = "ext_scope";
+
+    public const string ExtensionScopeCards = "cards";
+
+    public const string ExtensionVersionClaim = "ext_ver";
 }
 
 public class JwtKeyProvider

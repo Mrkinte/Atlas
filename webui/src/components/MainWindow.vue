@@ -8,6 +8,8 @@ import WeatherMoon24Filled from "@vicons/fluent/es/WeatherMoon24Filled.js";
 import WeatherSunny24Regular from "@vicons/fluent/es/WeatherSunny24Regular.js";
 import { setThemeMode, themeMode, type ThemeMode } from "@/stores/theme.ts";
 import { demoMode } from "@/stores/demo.ts";
+import { gatewayMode, isAuthenticated } from "@/stores/auth.ts";
+import { withBase } from "@/utils/basePath.ts";
 import { settings } from "@/stores/settings.ts";
 
 const THEME_MODE_CYCLE: ThemeMode[] = ["system", "light", "dark"];
@@ -54,7 +56,7 @@ function handleCycleTheme() {
           <n-flex :size="12" align="center" @click="handleGotoHome">
             <img
               v-if="settings.showHeaderLogo"
-              :src="settings.favicon || '/favicon.svg'"
+              :src="withBase(settings.favicon || '/favicon.svg')"
               :alt="settings.siteTitle"
               class="main-header__logo"
             />
@@ -67,7 +69,12 @@ function handleCycleTheme() {
           <n-tag v-if="demoMode" :bordered="false" size="small" type="warning">
             演示模式 · 修改不会保存
           </n-tag>
-          <n-button quaternary @click="handleHeaderAction">
+          <!-- 网关访客没有 Atlas 密码，隐藏设置入口；其他页面保留返回首页 -->
+          <n-button
+            v-if="isAuthenticated || !gatewayMode || !isHomeRoute"
+            quaternary
+            @click="handleHeaderAction"
+          >
             <template #icon>
               <n-icon :size="24">
                 <Settings24Regular v-if="isHomeRoute" />

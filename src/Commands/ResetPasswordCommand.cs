@@ -87,7 +87,7 @@ internal static class ResetPasswordCommand
             return 1;
         }
 
-        await authService.ChangeCredentialAsync(user.Id, user.PasswordVersion, password, ct: ct);
+        await authService.ChangePasswordAsync(user.Id, user.PasswordVersion, password, ct);
 
         output.WriteLine($"已重置用户 {user.Username} 的密码，相关登录状态已全部失效。");
         return 0;

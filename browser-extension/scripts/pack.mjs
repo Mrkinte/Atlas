@@ -38,14 +38,25 @@ await rm(outfile, { force: true });
 // manifest.json 必须在压缩包根目录，否则 Firefox 会判定包已损坏
 const files = await listFiles(distDir);
 
+/** Windows 没有 zip，但自带 bsdtar，可用它生成标准 zip */
+async function compressWithTar() {
+  await run("tar", ["-c", "--format=zip", "-f", outfile, "-C", distDir, ...files]);
+}
+
 try {
   await run("zip", ["-X", "-D", outfile, ...files], { cwd: distDir });
 } catch (error) {
-  if (error.code === "ENOENT") {
-    console.error("未找到 zip 命令，请先安装 zip 后重试");
-    process.exit(1);
+  if (error.code !== "ENOENT") throw error;
+
+  try {
+    await compressWithTar();
+  } catch (tarError) {
+    if (tarError.code === "ENOENT") {
+      console.error("未找到 zip 或 tar 命令，请先安装 zip 后重试");
+      process.exit(1);
+    }
+    throw tarError;
   }
-  throw error;
 }
 
 console.log(`打包完成: ${outfile}`);

@@ -1,6 +1,7 @@
 ﻿<script lang="ts" setup>
 import { ref, watch } from "vue";
 import { settings } from "@/stores/settings.ts";
+import { withBase } from "@/utils/basePath.ts";
 import { useSettingsSave } from "@/composables/useSettingsSave.ts";
 import { IMAGE_UPLOAD_LIMITS } from "@/composables/useImageUpload.ts";
 import { uploadImageWithProgress } from "@/apis/modules/images.ts";
@@ -168,7 +169,7 @@ function handleShowHeaderLogo(value: boolean) {
       </div>
       <div class="settings__favicon">
         <img
-          :src="settings.favicon || '/favicon.svg'"
+          :src="withBase(settings.favicon || '/favicon.svg')"
           alt="站点图标"
           class="settings__favicon-preview"
         />

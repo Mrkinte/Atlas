@@ -5,6 +5,7 @@ import { useAppMessage } from "@/composables/useAppMessage.ts";
 import type { CardEditorExpose } from "@/cards/types.ts";
 import Image24Regular from "@vicons/fluent/es/Image24Regular.js";
 import { fetchSiteFavicon } from "@/services/favicon.ts";
+import { withBase } from "@/utils/basePath.ts";
 import { openImageLibrary } from "@/composables/useImageLibraryHost.ts";
 import ServiceCard from "@/cards/ServiceCard/ServiceCard.vue";
 import type { HostMode, ProtocolMode, ServiceCardConfig } from "@/cards/ServiceCard/config.ts";
@@ -187,7 +188,7 @@ defineExpose({ validate, getConfig } satisfies CardEditorExpose);
       <n-flex align="center">
         <n-icon :size="48">
           <Image24Regular v-if="!editValues.icon" />
-          <img v-else :src="editValues.icon" alt="" width="100%" />
+          <img v-else :src="withBase(editValues.icon)" alt="" width="100%" />
         </n-icon>
 
         <n-button @click="handleSelectIcon"> 选择图标 </n-button>

@@ -2,6 +2,7 @@
 import { computed, type CSSProperties } from "vue";
 import { useNow } from "@/composables/useNow.ts";
 import type { CountdownCardConfig } from "@/cards/CountdownCard/config.ts";
+import { withBase } from "@/utils/basePath.ts";
 import {
   diffCalendarDays,
   formatDisplayDate,
@@ -38,7 +39,7 @@ const cardStyle = computed<CSSProperties>(() => {
 
   const image = props.backgroundImage.trim();
   if (image) {
-    style.backgroundImage = `url(${JSON.stringify(image)})`;
+    style.backgroundImage = `url(${JSON.stringify(withBase(image))})`;
     style.backgroundSize = "cover";
     style.backgroundPosition = "center";
     style.backgroundRepeat = "no-repeat";

@@ -1,0 +1,268 @@
+# 开发版构建：推送 dev-* 标签触发，产物只上传到 Actions Artifacts，
+# 不创建 GitHub Release，也不同步 AtomGit。
+#
+# 版本号规则与 Directory.Build.targets 一致：dev-* 标签不匹配 v*，
+# 因此产物版本为最近一个 vX.Y.Z 标签的「X.Y.Z-dev」。
+#
+# 打包脚本只接受纯 X.Y.Z，因此 deb/fpk/tar.gz 使用基础版本号命名，
+# 仅作为本次运行的可下载制品，不代表正式版本。
+
+name: dev
+
+on:
+  push:
+    tags:
+      - "dev-*"
+
+concurrency:
+  group: dev-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      dev_version: ${{ steps.version.outputs.dev_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 版本号由 Directory.Build.targets 从 git tag 解析，浅克隆会退化成 0.0.0-dev
+          fetch-depth: 0
+
+      - name: 解析版本
+        id: version
+        run: |
+          base_tag="$(git describe --tags --match 'v*' --abbrev=0 2>/dev/null || true)"
+          if [ -n "$base_tag" ]; then
+              base="${base_tag#v}"
+          else
+              base="0.0.0"
+          fi
+          if ! [[ "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "最近标签 ${base_tag} 不是 vX.Y.Z 格式" >&2
+              exit 1
+          fi
+          echo "version=${base}" >> "$GITHUB_OUTPUT"
+          echo "dev_version=${base}-dev" >> "$GITHUB_OUTPUT"
+          echo "开发版版本 ${base}-dev（基础版本 ${base}）"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+
+      - name: 安装前端依赖
+        working-directory: webui
+        run: npm ci
+
+      - name: 前端单元测试
+        working-directory: webui
+        run: npm test
+
+      # vite 输出到 src/wwwroot，该目录不入库，作为制品传给各架构的发布作业
+      - name: 前端类型检查与构建
+        working-directory: webui
+        run: npm run build
+
+      - name: 后端单元测试
+        run: dotnet test tests/atlas.Tests/atlas.Tests.csproj -c Release --nologo
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dev-wwwroot
+          path: src/wwwroot
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 固定在 22.04（glibc 2.35）：AOT 产物会带上构建机的 glibc 符号版本，
+          # 用 24.04 编译出来的二进制在 Debian 12 / fnOS 上会因 glibc 过旧而启动失败
+          - rid: linux-x64
+            runner: ubuntu-22.04
+          - rid: linux-arm64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 程序集版本由 git tag 解析，浅克隆会让产物里的版本退化成 0.0.0-dev
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: 安装 AOT 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang zlib1g-dev libssl-dev
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dev-wwwroot
+          path: src/wwwroot
+
+      - name: 发布后端
+        run: dotnet publish src/atlas.csproj -r "${{ matrix.rid }}" -c Release -o "bin/${{ matrix.rid }}" --nologo
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dev-bin-${{ matrix.rid }}
+          path: bin/${{ matrix.rid }}
+          if-no-files-found: error
+
+  package:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      # 1.3.4 起 fnpack 支持 --key/--cert 签名，1.2.3 没有 cert 子命令
+      FNPACK_VERSION: "1.3.4"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装打包依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dpkg-dev rsync
+
+      - name: 安装 fnpack
+        run: |
+          curl -fsSL -o /tmp/fnpack \
+            "https://static2.fnnas.com/fnpack/fnpack-${FNPACK_VERSION}-linux-amd64"
+          sudo install -m 755 /tmp/fnpack /usr/local/bin/fnpack
+          fnpack --help
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dev-bin-linux-x64
+          path: bin/linux-x64
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dev-bin-linux-arm64
+          path: bin/linux-arm64
+
+      - name: 写入签名材料
+        env:
+          FNOS_DEV_KEY: ${{ secrets.FNOS_DEV_KEY }}
+          FNOS_DEV_CERT: ${{ secrets.FNOS_DEV_CERT }}
+        run: |
+          if [ -z "$FNOS_DEV_KEY" ] || [ -z "$FNOS_DEV_CERT" ]; then
+              echo "::error::缺少 FNOS_DEV_KEY / FNOS_DEV_CERT，无法生成可安装的 fpk"
+              exit 1
+          fi
+          umask 077
+          printf '%s\n' "$FNOS_DEV_KEY" > "$RUNNER_TEMP/developer.key"
+          printf '%s\n' "$FNOS_DEV_CERT" > "$RUNNER_TEMP/developer.crt"
+
+      - name: 打包 deb / fpk / tar.gz
+        run: |
+          bash script/package-linux.sh --arch x64 --version "$VERSION" --payload bin/linux-x64 \
+              --key "$RUNNER_TEMP/developer.key" --cert "$RUNNER_TEMP/developer.crt"
+          bash script/package-linux.sh --arch arm64 --version "$VERSION" --payload bin/linux-arm64 \
+              --key "$RUNNER_TEMP/developer.key" --cert "$RUNNER_TEMP/developer.crt"
+
+      - name: 上传 deb（x64）
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-deb-amd64
+          path: dist/atlas-${{ needs.build.outputs.version }}-debian-amd64.deb
+          if-no-files-found: error
+
+      - name: 上传 deb（arm64）
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-deb-arm64
+          path: dist/atlas-${{ needs.build.outputs.version }}-debian-arm64.deb
+          if-no-files-found: error
+
+      - name: 上传 fpk（x64）
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-fpk-x64
+          path: dist/atlas-${{ needs.build.outputs.version }}-fnos-x64.fpk
+          if-no-files-found: error
+
+      - name: 上传 fpk（arm64）
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-fpk-arm64
+          path: dist/atlas-${{ needs.build.outputs.version }}-fnos-arm64.fpk
+          if-no-files-found: error
+
+      - name: 上传 tar.gz（x64）
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-tar-linux-x64
+          path: dist/atlas-${{ needs.build.outputs.version }}-linux-x64.tar.gz
+          if-no-files-found: error
+
+      - name: 上传 tar.gz（arm64）
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-tar-linux-arm64
+          path: dist/atlas-${{ needs.build.outputs.version }}-linux-arm64.tar.gz
+          if-no-files-found: error
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+
+      - name: 安装前端依赖
+        working-directory: webui
+        run: npm ci
+
+      # 前端产物在 src/wwwroot，必须先于 dotnet publish
+      - name: 前端构建
+        working-directory: webui
+        run: npm run build
+
+      - name: 发布后端
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force bin-win -ErrorAction SilentlyContinue
+          dotnet publish src/atlas.csproj -r win-x64 -c Release -o bin-win --nologo
+
+      - name: 安装 Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: 生成安装包
+        shell: pwsh
+        env:
+          DEV_VERSION: ${{ needs.build.outputs.dev_version }}
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=$env:DEV_VERSION" "package\exe\atlas.iss"
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dev-windows
+          path: dist/*.exe
+          if-no-files-found: error

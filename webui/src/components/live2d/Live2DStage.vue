@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Live2dContextMenu from "@/components/live2d/Live2dContextMenu.vue";
 import { clearSession, isAuthenticated } from "@/stores/auth.js";
 import { settings, whenSettingsLoaded } from "@/stores/settings.js";
+import { withBase } from "@/utils/basePath.ts";
 import { LIVE2D_LAYOUT_DEFAULTS } from "@/config/default.js";
 import { UNAUTHORIZED_MESSAGE } from "@/config/messages.js";
 import {
@@ -386,7 +387,7 @@ async function initStage() {
   const volume = config.soundEnabled ? DEFAULT_MODEL_VOLUME : 0;
   loadedModelPath = modelPath;
 
-  oml2d = loadOml2d(buildOml2dOptions(modelPath, currentScale, volume));
+  oml2d = loadOml2d(buildOml2dOptions(withBase(modelPath), currentScale, volume));
 
   // 欢迎语功能已移除，但库仍会在每次舞台入场时弹出内置的时段问候语，
   // 直接禁用该入口，避免它占用气泡或与动作台词抢显示
@@ -448,7 +449,7 @@ async function reloadModel(modelPath: string) {
 
   const model = instance.options.models?.[0];
   if (model) {
-    model.path = modelPath;
+    model.path = withBase(modelPath);
     model.scale = currentScale;
     model.volume = config.soundEnabled ? DEFAULT_MODEL_VOLUME : 0;
   }

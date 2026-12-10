@@ -16,10 +16,14 @@
 .app-background {
   position: fixed;
   z-index: -1;
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
   pointer-events: none;
+}
+
+.app-background__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* 遮罩，强度由设置项控制，避免背景图影响前景文字可读性 */

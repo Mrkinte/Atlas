@@ -3,6 +3,7 @@ import { computed, type CSSProperties } from "vue";
 import { useThemeVars } from "naive-ui";
 import type { MarkdownCardConfig } from "@/cards/MarkdownCard/config.ts";
 import { renderMarkdown } from "@/cards/MarkdownCard/markdown.ts";
+import { APP_BASE } from "@/utils/basePath.ts";
 
 /** 历史数据可能缺字段，全部可选并由默认值补齐 */
 const props = withDefaults(defineProps<Partial<MarkdownCardConfig>>(), {
@@ -15,7 +16,15 @@ const props = withDefaults(defineProps<Partial<MarkdownCardConfig>>(), {
 const themeVars = useThemeVars();
 
 /** 解析层已禁用原始 HTML，输出只含 Markdown 生成的标签，可安全用于 v-html */
-const html = computed(() => renderMarkdown(props.text));
+const html = computed(() => {
+  const rendered = renderMarkdown(props.text);
+
+  // 正文里的站内图片路径同样需要带上网关部署前缀
+  if (APP_BASE === "/") return rendered;
+
+  const prefix = APP_BASE.replace(/\/$/, "");
+  return rendered.replace(/(<img[^>]+src=")\/(?!\/)/g, `$1${prefix}/`);
+});
 
 /** 把主题色注入 CSS 变量，让排版与代码高亮跟随明暗主题 */
 const themeStyle = computed<CSSProperties>(() => ({

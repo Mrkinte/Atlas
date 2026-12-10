@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { type MenuOption } from "naive-ui";
 import Color24Regular from "@vicons/fluent/es/Color24Regular.js";
 import Teddy24Regular from "@vicons/fluent/es/Teddy24Regular.js";
@@ -21,6 +21,7 @@ import HttpsSettings from "@/components/settings/HttpsSettings.vue";
 import Live2dSettings from "@/components/settings/Live2dSettings.vue";
 import HostSettings from "@/components/settings/HostSettings.vue";
 import { platform } from "@/config/platform.ts";
+import { gatewayMode } from "@/stores/auth.ts";
 import { iconConverter } from "@/utils/iconConverter.ts";
 import LayoutSettings from "@/components/settings/LayoutSettings.vue";
 import BasicSettings from "@/components/settings/BasicSettings.vue";
@@ -39,7 +40,7 @@ type GroupKey =
 const collapsed = ref(platform.value === "mobile");
 const activeGroup = ref<GroupKey>("general");
 
-const menuOptions: MenuOption[] = [
+const allMenuOptions: MenuOption[] = [
   {
     label: "基础",
     key: "general",
@@ -91,6 +92,20 @@ const menuOptions: MenuOption[] = [
     icon: iconConverter(ErrorCircle24Regular),
   },
 ];
+
+// 网关部署由网关终止 TLS，HTTPS 设置页同步隐藏；账户页保留扩展令牌入口
+const GATEWAY_HIDDEN_SETTINGS = new Set(["https"]);
+
+const menuOptions = computed<MenuOption[]>(() =>
+  gatewayMode.value
+    ? allMenuOptions.filter((option) => !GATEWAY_HIDDEN_SETTINGS.has(String(option.key)))
+    : allMenuOptions,
+);
+
+// 已停留在被隐藏的分组时切回基础页，避免残留面板
+watch(gatewayMode, (value) => {
+  if (value && GATEWAY_HIDDEN_SETTINGS.has(activeGroup.value)) activeGroup.value = "general";
+});
 
 function handleGroupSelect(key: string) {
   activeGroup.value = key as GroupKey;

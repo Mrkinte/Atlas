@@ -4,6 +4,7 @@ import type { DropdownOption } from "naive-ui";
 import Image24Regular from "@vicons/fluent/es/Image24Regular.js";
 import { SERVICE_PROBE_KEY } from "@/composables/serviceProbeContext.ts";
 import type { ServiceCardConfig } from "@/cards/ServiceCard/config.ts";
+import { withBase } from "@/utils/basePath.ts";
 import { isValidHttpUrl, resolveAutoServiceUrl } from "@/cards/ServiceCard/target.ts";
 
 const props = withDefaults(defineProps<Partial<ServiceCardConfig>>(), {
@@ -121,7 +122,14 @@ function handleSelectUrl(key: string) {
             <n-flex :wrap="false" align="center" class="service-card__body">
               <n-icon :size="48">
                 <Image24Regular v-if="!props.icon" />
-                <img v-else :src="props.icon" alt="" width="48px" />
+                <img
+                  v-else
+                  :src="withBase(props.icon)"
+                  alt=""
+                  width="48px"
+                  loading="lazy"
+                  decoding="async"
+                />
               </n-icon>
               <n-flex :size="0" class="service-card__meta" vertical>
                 <div class="service-card__name">{{ props.name }}</div>

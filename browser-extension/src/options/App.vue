@@ -5,12 +5,13 @@ import ToastHost from "../components/ToastHost.vue";
 import { useTheme } from "../composables/useTheme";
 import { loadSession } from "../services/authSession";
 import { loadSettings } from "../services/settings";
+import { getExtensionToken } from "../services/storage";
 
 const { applyPrimaryColor } = useTheme();
 
 async function applyThemeFromSettings(): Promise<void> {
-  const session = await loadSession();
-  if (!session) {
+  const [session, token] = await Promise.all([loadSession(), getExtensionToken()]);
+  if (!session && !token) {
     applyPrimaryColor(null);
     return;
   }

@@ -1,13 +1,16 @@
 {
   ".url": {
     "atlas-fnos.Application": {
-      "allUsers": false,
+      "allUsers": true,
+      "control": {
+        "accessPerm": "readonly"
+      },
+      "gatewayPrefix": "/app/atlas-fnos",
+      "gatewaySocket": "app.sock",
       "icon": "images/icon_{0}.png",
-      "port": "${wizard_port}",
-      "protocol": "http",
       "title": "Atlas",
       "type": "url",
-      "url": "/"
+      "url": "/app/atlas-fnos"
     }
   }
 }

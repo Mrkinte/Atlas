@@ -1,9 +1,9 @@
 <script lang="ts" setup>
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useAppMessage } from "@/composables/useAppMessage.ts";
 import { useRouter } from "vue-router";
 import { client } from "@/apis/client.ts";
-import { clearSession, currentUser, logoutSession } from "@/stores/auth.ts";
+import { applySession, clearSession, currentUser, gatewayMode, logoutSession } from "@/stores/auth.ts";
 import { demoMode } from "@/stores/demo.ts";
 
 const message = useAppMessage();
@@ -13,7 +13,7 @@ const newUsername = ref("");
 const usernamePassword = ref("");
 const changingUsername = ref(false);
 
-/** 后端会吊销全部令牌，成功后需用新用户名重新登录 */
+/** 后端保持当前会话，只重签访问令牌，成功后无需重新登录 */
 async function handleChangeUsername() {
   const username = newUsername.value.trim();
 
@@ -39,7 +39,7 @@ async function handleChangeUsername() {
 
   changingUsername.value = true;
   try {
-    const { response } = await client.POST("/api/auth/change-username", {
+    const { data, response } = await client.POST("/api/auth/change-username", {
       body: {
         newUsername: username,
         password: usernamePassword.value,
@@ -61,14 +61,15 @@ async function handleChangeUsername() {
       return;
     }
 
-    if (!response.ok) {
+    if (!response.ok || !data) {
       message.error("用户名修改失败");
       return;
     }
 
-    message.success(`用户名已修改为 ${username}，请重新登录`);
-    clearSession(true);
-    await router.push("/login");
+    applySession(data, true);
+    newUsername.value = "";
+    usernamePassword.value = "";
+    message.success(`用户名已修改为 ${data.username}`);
   } catch {
     message.error("网络异常，请稍后重试");
   } finally {
@@ -131,13 +132,96 @@ async function handleLogout() {
   await logoutSession();
   await router.push("/login");
 }
+
+const extensionToken = ref("");
+const extensionPrefix = ref<string | null>(null);
+const extensionExpiresAt = ref<string | null>(null);
+const issuingToken = ref(false);
+const deletingToken = ref(false);
+
+onMounted(async () => {
+  try {
+    const { data } = await client.GET("/api/auth/extension/token");
+
+    if (data?.prefix) {
+      extensionPrefix.value = data.prefix;
+      extensionExpiresAt.value = data.expiresAt ?? null;
+    }
+  } catch {
+    // 网络异常时保持空状态，不影响页面其余部分
+  }
+});
+
+function formatExpiresAt(value: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("zh-CN", { hour12: false });
+}
+
+/** 重新生成会让此前签发的扩展令牌立即失效 */
+async function handleIssueToken() {
+  issuingToken.value = true;
+  try {
+    const { data, response } = await client.POST("/api/auth/extension/token");
+
+    if (response.status === 401) {
+      message.error("登录状态已失效，请重新登录");
+      return;
+    }
+
+    if (!response.ok || !data?.token) {
+      message.error("令牌生成失败");
+      return;
+    }
+
+    extensionToken.value = data.token;
+    extensionPrefix.value = data.token.slice(-12);
+    extensionExpiresAt.value = data.expiresAt ?? null;
+    message.success("扩展令牌已生成，请复制保存");
+  } catch {
+    message.error("网络异常，请稍后重试");
+  } finally {
+    issuingToken.value = false;
+  }
+}
+
+async function handleCopyToken() {
+  try {
+    await navigator.clipboard.writeText(extensionToken.value);
+    message.success("已复制到剪贴板");
+  } catch {
+    message.error("复制失败，请手动选择文本");
+  }
+}
+
+/** 删除后版本号自增，已填入扩展的令牌立即失效 */
+async function handleDeleteToken() {
+  deletingToken.value = true;
+  try {
+    const { response } = await client.DELETE("/api/auth/extension/token");
+
+    if (!response.ok) {
+      message.error("删除失败，请稍后重试");
+      return;
+    }
+
+    extensionToken.value = "";
+    extensionPrefix.value = null;
+    extensionExpiresAt.value = null;
+    message.success("扩展令牌已失效");
+  } catch {
+    message.error("网络异常，请稍后重试");
+  } finally {
+    deletingToken.value = false;
+  }
+}
 </script>
 
 <template>
   <h2 class="settings__heading">账户安全</h2>
 
   <n-flex :size="24" vertical>
-    <n-card class="settings__card" size="small" title="用户名">
+    <n-card v-if="!gatewayMode" class="settings__card" size="small" title="用户名">
       <div class="settings__form">
         <div class="settings__field">
           <div class="settings__field-label">当前用户名</div>
@@ -164,7 +248,7 @@ async function handleLogout() {
           />
         </div>
 
-        <div class="settings__hint">修改用户名后所有会话将失效，需要用新用户名重新登录</div>
+        <div class="settings__hint">修改用户名不影响当前登录，其他已登录会话在令牌过期前仍然有效</div>
 
         <div class="settings__actions">
           <n-button :loading="changingUsername" type="primary" @click="handleChangeUsername">
@@ -174,7 +258,7 @@ async function handleLogout() {
       </div>
     </n-card>
 
-    <n-card class="settings__card" size="small" title="密码">
+    <n-card v-if="!gatewayMode" class="settings__card" size="small" title="密码">
       <div class="settings__form">
         <div class="settings__field">
           <div class="settings__field-label">旧密码</div>
@@ -217,7 +301,42 @@ async function handleLogout() {
       </div>
     </n-card>
 
-    <n-card v-if="!demoMode" class="settings__card" size="small" title="登录状态">
+    <n-card v-if="!demoMode" class="settings__card" size="small" title="浏览器扩展令牌">
+      <div class="settings__form">
+        <div class="settings__hint">
+          用于浏览器扩展保存卡片，令牌长期有效，重新生成或删除后，旧令牌立即失效。
+        </div>
+
+        <div v-if="extensionToken || extensionPrefix" class="settings__field">
+          <div class="settings__field-label">
+            {{ extensionToken ? "新令牌（仅显示一次）" : "当前令牌" }}
+          </div>
+          <n-input
+            :value="extensionToken || `${extensionPrefix}******`"
+            readonly
+            :type="extensionToken ? 'textarea' : 'text'"
+          />
+          <div v-if="extensionExpiresAt" class="settings__hint">
+            到期时间：{{ formatExpiresAt(extensionExpiresAt) }}
+          </div>
+        </div>
+
+        <div class="settings__actions">
+          <n-button :loading="issuingToken" type="primary" @click="handleIssueToken">
+            生成令牌
+          </n-button>
+          <n-button v-if="extensionToken" secondary @click="handleCopyToken">复制</n-button>
+          <n-popconfirm v-if="extensionPrefix" @positive-click="handleDeleteToken">
+            <template #trigger>
+              <n-button :loading="deletingToken" secondary type="error">删除令牌</n-button>
+            </template>
+            删除后，已填入扩展的令牌立即失效
+          </n-popconfirm>
+        </div>
+      </div>
+    </n-card>
+
+    <n-card v-if="!demoMode && !gatewayMode" class="settings__card" size="small" title="登录状态">
       <div class="settings__form">
         <div class="settings__hint">退出登录会吊销当前设备上的访问令牌与刷新令牌</div>
 
@@ -254,10 +373,12 @@ async function handleLogout() {
 .settings__hint {
   font-size: 0.8rem;
   opacity: 0.6;
+  margin-top: 4px;
 }
 
 .settings__actions {
   display: flex;
   justify-content: flex-end;
+  gap: 12px;
 }
 </style>

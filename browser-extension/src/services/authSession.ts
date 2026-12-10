@@ -34,6 +34,17 @@ export async function createPublicClient(): Promise<AtlasClient> {
 
 export async function createSessionClient(): Promise<AtlasClient> {
   const baseUrl = await requireServerUrl();
+  const extensionToken = await storage.getExtensionToken();
+
+  // 令牌模式没有刷新能力，直接把它作为 Bearer
+  if (extensionToken) {
+    return createAtlasClient({
+      baseUrl,
+      getAccessToken: () => storage.getExtensionToken(),
+      hasPermission: () => hasHostPermission(baseUrl),
+    });
+  }
+
   return createAtlasClient({
     baseUrl,
     getAccessToken: ensureAccessToken,
@@ -67,8 +78,37 @@ export async function login(username: string, password: string): Promise<AuthSes
     throw new AtlasError("unknown", "服务器返回的登录信息无效");
   }
 
+  // 账号密码登录与扩展令牌二选一，避免旧令牌继续生效
+  await storage.setExtensionToken(null);
   await storage.setSession(session);
   return session;
+}
+
+/** 校验并保存 Atlas 生成的长期扩展令牌 */
+export async function loginWithToken(token: string): Promise<string> {
+  const trimmed = token.trim();
+
+  if (!trimmed) throw new AtlasError("badRequest", "请输入扩展令牌");
+
+  const baseUrl = await requireServerUrl();
+  const client = createAtlasClient({
+    baseUrl,
+    getAccessToken: async () => trimmed,
+    hasPermission: () => hasHostPermission(baseUrl),
+  });
+
+  const status = await client.get<{ isAuthenticated?: boolean; username?: string | null }>(
+    "/api/auth/status",
+  );
+
+  if (!status?.isAuthenticated) {
+    throw new AtlasError("unauthorized", "扩展令牌无效或已失效，请在 Atlas 重新生成");
+  }
+
+  await storage.clearSession();
+  await storage.setExtensionToken(trimmed);
+
+  return status.username || "扩展令牌";
 }
 
 async function performRefresh(): Promise<AuthSession> {
@@ -111,6 +151,9 @@ export function refresh(): Promise<AuthSession> {
 }
 
 export async function ensureAccessToken(): Promise<string> {
+  const extensionToken = await storage.getExtensionToken();
+  if (extensionToken) return extensionToken;
+
   const session = await storage.getSession();
   if (!session) throw sessionExpired();
 
@@ -122,6 +165,13 @@ export async function ensureAccessToken(): Promise<string> {
 }
 
 export async function logout(): Promise<void> {
+  const extensionToken = await storage.getExtensionToken();
+  if (extensionToken) {
+    // 令牌模式没有服务端会话，本地清除即可
+    await storage.setExtensionToken(null);
+    return;
+  }
+
   const stored = await storage.getSession();
   if (!stored) return;
 

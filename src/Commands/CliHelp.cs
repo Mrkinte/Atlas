@@ -38,6 +38,10 @@ internal static class CliHelp
         output.WriteLine();
         output.WriteLine("服务选项:");
         output.WriteLine("  --urls <地址>           监听地址，默认 http://localhost:5000");
+        output.WriteLine("  --unix-socket <路径>    额外监听 Unix Socket（飞牛统一网关转发）");
+        output.WriteLine("  --path-base <前缀>      网关部署的路径前缀，如 /app/atlas-fnos");
+        output.WriteLine("  --deployment-mode <模式> gateway 或 standalone，默认 standalone");
+        output.WriteLine("                          gateway 下禁用密码登录、令牌刷新与 HTTPS 配置");
         output.WriteLine("  其余 ASP.NET Core 参数原样传递");
         output.WriteLine();
         output.WriteLine("示例:");

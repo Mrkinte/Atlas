@@ -1,14 +1,17 @@
 import { listCardExtensions, type CardExtensionInfo } from "@/apis/modules/extensions.ts";
 import { getCardPlugin, isBuiltInCard, unregisterCard } from "@/cards/registry.ts";
+import { withBase } from "@/utils/basePath.ts";
 
 const loadedVersions = new Map<string, string>();
 let loadTask: Promise<void> | null = null;
 
 function assetUrl(info: CardExtensionInfo, path: string): string {
   const segments = path.split("/").map(encodeURIComponent).join("/");
-  return `/extensions/cards/${encodeURIComponent(info.name)}/${segments}?v=${encodeURIComponent(
-    info.version,
-  )}`;
+  return withBase(
+    `/extensions/cards/${encodeURIComponent(info.name)}/${segments}?v=${encodeURIComponent(
+      info.version,
+    )}`,
+  );
 }
 
 function injectStyle(info: CardExtensionInfo) {

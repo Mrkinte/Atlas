@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { computed, defineAsyncComponent, onMounted, ref, watch, watchEffect } from "vue";
+import { computed, defineAsyncComponent, nextTick, onMounted, ref, watch, watchEffect } from "vue";
+import { useRoute } from "vue-router";
 import MainWindow from "@/components/MainWindow.vue";
 import { dateZhCN, type GlobalThemeOverrides, zhCN } from "naive-ui";
 import CardEditorHost from "@/components/hosts/CardEditorHost.vue";
@@ -8,7 +9,11 @@ import { settings, whenSettingsLoaded } from "@/stores/settings.ts";
 import ImageLibraryHost from "@/components/hosts/ImageLibraryHost.vue";
 import { watchDevicePlatform } from "@/config/platform.ts";
 import { buildPrimaryThemeColors } from "@/utils/colorConverter.ts";
+import { withBase } from "@/utils/basePath.ts";
+import { whenFirstScreenPainted } from "@/services/firstScreenPaint.ts";
 import { routeLoading } from "@/router";
+
+const route = useRoute();
 
 /** 受保护页面跳转需等待接口确认会话，较慢时用整屏 loading 给出反馈 */
 const showRouteLoading = ref(false);
@@ -35,6 +40,13 @@ const settingsReady = ref(false);
 
 /** 等首屏加载完再进入空闲，看板娘的渲染库与模型资源不和页面请求抢带宽 */
 async function whenPageIdle() {
+  // 等背景图先进入 DOM 开始加载，再放行看板娘
+  await Promise.race([
+    backgroundApplied,
+    new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+  ]);
+  await nextTick();
+
   if (document.readyState !== "complete") {
     await new Promise<void>((resolve) => {
       window.addEventListener("load", () => resolve(), { once: true });
@@ -76,7 +88,7 @@ watchEffect(() => {
 
 /** 站点图标随配置实时生效；留空时使用内置图标 */
 watchEffect(() => {
-  const url = settings.favicon || "/favicon.svg";
+  const url = withBase(settings.favicon || "/favicon.svg");
 
   let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   if (!link) {
@@ -93,20 +105,87 @@ watchEffect(() => {
   }
 });
 
+const backgroundVisible = ref(false);
+
+let backgroundResolved = false;
+let resolveBackground: (() => void) | undefined;
+
+const backgroundApplied = new Promise<void>((resolve) => {
+  resolveBackground = resolve;
+});
+
+function settleBackground() {
+  if (backgroundResolved) return;
+  backgroundResolved = true;
+  resolveBackground?.();
+}
+
+function whenIdle(timeout = 300) {
+  return new Promise<void>((resolve) => {
+    if (typeof requestIdleCallback !== "function") {
+      setTimeout(resolve, 150);
+      return;
+    }
+
+    const timer = window.setTimeout(resolve, timeout);
+    requestIdleCallback(
+      () => {
+        window.clearTimeout(timer);
+        resolve();
+      },
+      { timeout },
+    );
+  });
+}
+
+/**
+ * 背景图属于非关键资源：首页等卡片首帧绘制、探测发起后再加载，
+ * 其它页面直接加载；兜底超时避免异常情况下永远不显示
+ */
+watch(
+  [() => settings.backgroundImage, () => route.name],
+  async ([image, routeName]) => {
+    if (!image) {
+      backgroundVisible.value = false;
+      void whenSettingsLoaded().then(() => {
+        if (!settings.backgroundImage) settleBackground();
+      });
+      return;
+    }
+
+    if (routeName && routeName !== "HomeView") {
+      backgroundVisible.value = true;
+      settleBackground();
+      return;
+    }
+
+    await Promise.race([
+      whenFirstScreenPainted(),
+      new Promise((resolve) => setTimeout(resolve, 1200)),
+    ]);
+    await whenIdle();
+    backgroundVisible.value = true;
+    await nextTick();
+    settleBackground();
+  },
+  { immediate: true },
+);
+
+const showBackground = computed(() => backgroundVisible.value && Boolean(settings.backgroundImage));
+
 /** 背景图样式；模糊时向外扩展，避免边缘出现透明渐隐 */
 const backgroundStyle = computed(() => {
   const blur = settings.backgroundBlur;
   return {
-    backgroundImage: `url("${settings.backgroundImage}")`,
     filter: blur > 0 ? `blur(${blur}px)` : "none",
     inset: blur > 0 ? `${-blur * 2}px` : "0",
     "--background-mask-opacity": `${settings.backgroundMask / 100}`,
   };
 });
 
-/** 背景图存在时让应用容器透明，露出底层背景 */
+/** 背景图可见时让应用容器透明，露出底层背景 */
 watchEffect(() => {
-  document.documentElement.classList.toggle("has-background", Boolean(settings.backgroundImage));
+  document.documentElement.classList.toggle("has-background", showBackground.value);
 });
 
 /**
@@ -131,11 +210,19 @@ const themeOverrides = computed<GlobalThemeOverrides>(() => ({
     :theme-overrides="themeOverrides"
   >
     <div
-      v-if="settings.backgroundImage"
+      v-if="showBackground"
       :class="{ 'app-background--light': appTheme.name === 'light' }"
       :style="backgroundStyle"
       class="app-background"
-    />
+    >
+      <img
+        :src="withBase(settings.backgroundImage)"
+        alt=""
+        class="app-background__image"
+        decoding="async"
+        fetchpriority="low"
+      />
+    </div>
     <n-dialog-provider>
       <n-message-provider>
         <ImageLibraryHost />

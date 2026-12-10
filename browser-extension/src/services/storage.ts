@@ -9,6 +9,7 @@ export const STORAGE_KEYS = {
   accessTokenExpiresAt: "accessTokenExpiresAt",
   refreshToken: "refreshToken",
   refreshTokenExpiresAt: "refreshTokenExpiresAt",
+  extensionToken: "extensionToken",
   lastGroupUuid: "lastGroupUuid",
   onlyVisible: "onlyVisible",
   cardWidth: "cardWidth",
@@ -20,6 +21,7 @@ const SESSION_KEYS: string[] = [
   STORAGE_KEYS.accessTokenExpiresAt,
   STORAGE_KEYS.refreshToken,
   STORAGE_KEYS.refreshTokenExpiresAt,
+  STORAGE_KEYS.extensionToken,
 ];
 
 async function read<T>(key: string): Promise<T | null> {
@@ -109,4 +111,13 @@ export async function setSession(session: AuthSession): Promise<void> {
 
 export async function clearSession(): Promise<void> {
   await browser.storage.local.remove(SESSION_KEYS);
+}
+
+/** 飞牛网关部署下由 Atlas 签发的长期令牌，只具备卡片写入权限 */
+export function getExtensionToken(): Promise<string | null> {
+  return read<string>(STORAGE_KEYS.extensionToken);
+}
+
+export function setExtensionToken(value: string | null): Promise<void> {
+  return write(STORAGE_KEYS.extensionToken, value);
 }

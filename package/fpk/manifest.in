@@ -13,4 +13,4 @@ checksum                   = 11cef10d1f43e5638d133003cb23b46b
 ctl_stop                   = true
 checkport                  = true
 disable_authorization_path = false
-desc                       = <p>一款简单、易用的个人NAS导航页，更多信息查看<a target="_blank" href="https://mrkinte.github.io/Atlas-Docs">文档</a></p><p>默认用户名：atlas</p><p>默认密码：atlas@admin</p>
+desc                       = <p>一款简单、易用的个人NAS导航页，更多信息查看<a target="_blank" href="https://mrkinte.github.io/Atlas-Docs">文档</a></p>

@@ -5,8 +5,9 @@ import { useRoute, useRouter } from "vue-router";
 import Person24Regular from "@vicons/fluent/es/Person24Regular.js";
 import Key24Regular from "@vicons/fluent/es/Key24Regular.js";
 import { client } from "@/apis/client.ts";
-import { applySession } from "@/stores/auth.ts";
+import { applySession, gatewayMode, isAuthenticated } from "@/stores/auth.ts";
 import { settings } from "@/stores/settings.ts";
+import { withBase } from "@/utils/basePath.ts";
 
 const route = useRoute();
 const router = useRouter();
@@ -37,6 +38,15 @@ const rules: FormRules = {
 watch([() => form.username, () => form.password], () => {
   errorText.value = "";
 });
+
+// 网关管理员免密建立的会话可能晚于登录页渲染，拿到会话后直接回首页
+watch(
+  isAuthenticated,
+  (value) => {
+    if (value && gatewayMode.value) router.replace("/");
+  },
+  { immediate: true },
+);
 
 const handleLogIn = async () => {
   if (isLoggingIn.value) return;
@@ -95,7 +105,11 @@ const handleForgetPassword = () => {
   <div class="login-page">
     <n-card class="login-panel">
       <header class="login-panel__header">
-        <img :src="settings.favicon || '/favicon.svg'" alt="" class="login-panel__logo" />
+        <img
+          :src="withBase(settings.favicon || '/favicon.svg')"
+          alt=""
+          class="login-panel__logo"
+        />
         <h1 class="login-panel__title">{{ settings.siteTitle }}</h1>
         <p v-if="settings.siteSubtitle" class="login-panel__subtitle">
           {{ settings.siteSubtitle }}

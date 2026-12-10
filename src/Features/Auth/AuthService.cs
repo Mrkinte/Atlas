@@ -30,6 +30,14 @@ public class AuthService(IFreeSql fsql, RefreshTokenStore refreshStore)
         return user is not null && passwordOk ? user : null;
     }
 
+    /// <summary>独立部署只有一个账号，网关免密登录取该账号</summary>
+    public async Task<UserEntity?> FindFirstAsync(CancellationToken ct = default)
+    {
+        return await fsql.Select<UserEntity>()
+            .OrderBy(u => u.Id)
+            .FirstAsync(ct);
+    }
+
     public async Task<UserEntity?> FindByIdAsync(int userId, CancellationToken ct = default)
     {
         return await fsql.Select<UserEntity>()
@@ -52,30 +60,29 @@ public class AuthService(IFreeSql fsql, RefreshTokenStore refreshStore)
     }
 
     /// <summary>
-    ///     密码版本 +1 让该用户已签发的访问令牌立即失效，并吊销全部刷新令牌
-    ///     改密码传 newPassword，改用户名传 newUsername，两者只传其一
+    ///     密码版本 +1 让该用户已签发的访问令牌立即失效，并吊销全部刷新令牌，改密后必须重新登录
     /// </summary>
-    public async Task ChangeCredentialAsync(
+    public async Task ChangePasswordAsync(
         int userId,
         int currentPasswordVersion,
-        string? newPassword = null,
-        string? newUsername = null,
+        string newPassword,
         CancellationToken ct = default)
     {
-        var update = fsql.Update<UserEntity>()
-            .Where(u => u.Id == userId);
-
-        if (newPassword is not null)
-            update = update.Set(u => u.PasswordHash, BCrypt.Net.BCrypt.HashPassword(newPassword, 12));
-
-        if (newUsername is not null) update = update.Set(u => u.Username, newUsername);
-
-        // 密码版本 +1，该用户已签发的访问令牌全部失效
-        await update
+        await fsql.Update<UserEntity>()
+            .Where(u => u.Id == userId)
+            .Set(u => u.PasswordHash, BCrypt.Net.BCrypt.HashPassword(newPassword, 12))
             .Set(u => u.PasswordVersion, currentPasswordVersion + 1)
             .ExecuteAffrowsAsync(ct);
 
-        // 刷新令牌一并吊销，改密后必须重新登录
         await refreshStore.RevokeAllForUserAsync(userId, ct);
+    }
+
+    /// <summary>改用户名不动密码版本，已签发的令牌继续有效</summary>
+    public Task ChangeUsernameAsync(int userId, string newUsername, CancellationToken ct = default)
+    {
+        return fsql.Update<UserEntity>()
+            .Where(u => u.Id == userId)
+            .Set(u => u.Username, newUsername)
+            .ExecuteAffrowsAsync(ct);
     }
 }

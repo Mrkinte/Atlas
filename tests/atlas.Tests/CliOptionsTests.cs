@@ -104,4 +104,28 @@ public class CliOptionsTests
         Assert.Equal(CliCommand.None, invocation.Command);
         Assert.Equal(["--urls", "http://0.0.0.0:5000"], invocation.ServerArgs);
     }
+
+    [Fact]
+    public void 部署模式默认独立部署()
+    {
+        Assert.Equal(DeploymentMode.Standalone, CliInvocation.Parse([]).Mode);
+    }
+
+    [Fact]
+    public void 部署模式支持两种写法()
+    {
+        Assert.Equal(
+            DeploymentMode.Gateway,
+            CliInvocation.Parse(["--deployment-mode", "gateway"]).Mode);
+        Assert.Equal(
+            DeploymentMode.Standalone,
+            CliInvocation.Parse(["--deployment-mode=standalone"]).Mode);
+    }
+
+    [Fact]
+    public void 部署模式取值非法时报错()
+    {
+        Assert.Throws<CliUsageException>(() =>
+            CliInvocation.Parse(["--deployment-mode", "docker"]));
+    }
 }

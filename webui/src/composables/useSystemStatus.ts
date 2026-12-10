@@ -1,5 +1,6 @@
 import { onBeforeUnmount, ref, watch } from "vue";
 import { settings } from "@/stores/settings.ts";
+import { withBase } from "@/utils/basePath.ts";
 
 export interface SystemStatusDevice {
   hardwareId: string;
@@ -98,7 +99,7 @@ export function useSystemStatus() {
     state.value = state.value === "offline" ? "connecting" : state.value;
 
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    const url = `${protocol}//${location.host}${WS_PATH}`;
+    const url = `${protocol}//${location.host}${withBase(WS_PATH)}`;
 
     try {
       socket = new WebSocket(url);

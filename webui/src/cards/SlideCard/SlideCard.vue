@@ -5,6 +5,7 @@ import ChevronLeft24Filled from "@vicons/fluent/es/ChevronLeft24Filled.js";
 import ChevronRight24Filled from "@vicons/fluent/es/ChevronRight24Filled.js";
 import ImageMultiple24Regular from "@vicons/fluent/es/ImageMultiple24Regular.js";
 import type { SlideCardConfig, SlideItem } from "@/cards/SlideCard/config.ts";
+import { withBase } from "@/utils/basePath.ts";
 
 /** 历史数据可能缺字段，全部可选并由默认值补齐 */
 const props = withDefaults(defineProps<Partial<SlideCardConfig>>(), {
@@ -93,7 +94,7 @@ const carouselRef = ref<CarouselInst | null>(null);
           <img
             :alt="item.title || `第 ${index + 1} 张图片`"
             :class="`slide__image--${props.objectFit}`"
-            :src="item.url"
+            :src="withBase(item.url)"
             class="slide__image"
             draggable="false"
             @transitionend.stop

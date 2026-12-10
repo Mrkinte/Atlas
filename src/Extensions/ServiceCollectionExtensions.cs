@@ -104,6 +104,21 @@ public static class ServiceCollectionExtensions
                                 context.HttpContext.RequestAborted);
 
                         if (currentVersion != version) context.Fail("Token 已失效。");
+
+                        // 扩展令牌还绑定版本号，重新生成后旧令牌立即失效
+                        if (principal!.HasClaim(
+                                JwtDefaults.ExtensionScopeClaim, JwtDefaults.ExtensionScopeCards))
+                        {
+                            var extensionStore = context.HttpContext.RequestServices
+                                .GetRequiredService<ExtensionTokenStore>();
+                            var extensionVersionValue =
+                                principal.FindFirstValue(JwtDefaults.ExtensionVersionClaim);
+
+                            if (!int.TryParse(extensionVersionValue, out var extensionVersion)
+                                || await extensionStore.GetVersionAsync(
+                                    context.HttpContext.RequestAborted) != extensionVersion)
+                                context.Fail("扩展令牌已失效。");
+                        }
                     }
                 };
             });
@@ -173,6 +188,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ExtensionAuthService>();
         services.AddScoped<RevokedTokenStore>();
         services.AddScoped<RefreshTokenStore>();
+        services.AddScoped<ExtensionTokenStore>();
         services.AddSingleton<LoginAttemptLimiter>();
         services.AddSingleton<IpRateLimiter>();
         services.AddAuthJsonContext();

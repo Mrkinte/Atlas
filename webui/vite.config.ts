@@ -5,7 +5,9 @@ import Components from "unplugin-vue-components/vite";
 import { NaiveUiResolver } from "unplugin-vue-components/resolvers";
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  // 构建产物用相对资源路径：网关部署在 /app/{appname} 下时由后端注入的 <base> 决定实际地址
+  base: command === "build" ? "./" : "/",
   plugins: [
     vue(),
     Components({
@@ -62,4 +64,4 @@ export default defineConfig({
           },
         }
       : undefined,
-});
+}));

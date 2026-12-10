@@ -2,6 +2,7 @@
 import { computed, reactive } from "vue";
 import { useAppMessage } from "@/composables/useAppMessage.ts";
 import type { CardEditorExpose } from "@/cards/types.ts";
+import { withBase } from "@/utils/basePath.ts";
 import { openImageLibrary } from "@/composables/useImageLibraryHost.ts";
 import CountdownCard from "@/cards/CountdownCard/CountdownCard.vue";
 import type { CountdownCardConfig } from "@/cards/CountdownCard/config.ts";
@@ -124,7 +125,7 @@ defineExpose({ validate, getConfig } satisfies CardEditorExpose);
           <n-flex :size="8" :wrap="false" align="center">
             <n-image
               v-if="editValues.backgroundImage"
-              :src="editValues.backgroundImage"
+              :src="withBase(editValues.backgroundImage)"
               alt="背景图预览"
               class="countdown-editor__thumb"
               object-fit="cover"

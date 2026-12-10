@@ -12,6 +12,8 @@ type LoginResponse = components["schemas"]["LoginResponse"];
 /** 以后端 /api/auth/status 为准 */
 export const isAuthenticated = ref(false);
 export const currentUser = ref<string | null>(null);
+/** 服务端部署形态为飞牛网关：不开放密码登录、令牌刷新与 HTTPS 配置 */
+export const gatewayMode = ref(false);
 /** ISO 字符串，来自登录/刷新响应 */
 export const expiresAt = ref<string | null>(null);
 
@@ -145,6 +147,9 @@ export function refreshSession(): Promise<boolean> {
 }
 
 async function refreshOnce(): Promise<boolean> {
+  // 网关模式没有刷新接口，会话由服务端按需重新签发，这里只重新确认状态
+  if (gatewayMode.value) return await refreshAuthStatus();
+
   // 拿到锁时其他标签页可能刚刷新完，沿用其新过期时间
   const shared = readStoredExpiry();
   const sharedTime = shared ? Date.parse(shared) : NaN;
@@ -190,6 +195,7 @@ export async function refreshAuthStatus(): Promise<boolean> {
     }
     isAuthenticated.value = data.isAuthenticated === true;
     currentUser.value = isAuthenticated.value ? (data.username ?? null) : null;
+    gatewayMode.value = data.gatewayMode === true;
     return isAuthenticated.value;
   } catch {
     isAuthenticated.value = false;
@@ -200,7 +206,12 @@ export async function refreshAuthStatus(): Promise<boolean> {
 
 /** 访问令牌临近过期时先续期，避免进页面后接口立即 401 */
 export async function ensureSession(): Promise<boolean> {
-  if (await refreshAuthStatus()) {
+  const authenticated = await refreshAuthStatus();
+
+  // 网关模式由服务端按需重签会话，不存在刷新令牌
+  if (gatewayMode.value) return authenticated;
+
+  if (authenticated) {
     const expire = expiresAt.value ? Date.parse(expiresAt.value) : NaN;
     if (!Number.isFinite(expire) || expire - Date.now() <= REFRESH_LEAD_MS) {
       // 临近过期先续期，避免进页面后接口立即 401
@@ -213,7 +224,13 @@ export async function ensureSession(): Promise<boolean> {
 }
 
 /** 后台标签页的定时器会被节流，回到前台时补一次刷新 */
-function refreshIfNeeded() {
+async function refreshIfNeeded() {
+  // 同一浏览器可能换了飞牛用户，网关模式每次回到前台都重新确认会话归属
+  if (gatewayMode.value) {
+    await ensureSession();
+    return;
+  }
+
   if (!isAuthenticated.value) return;
   const expire = expiresAt.value ? Date.parse(expiresAt.value) : NaN;
   if (!Number.isFinite(expire) || expire - Date.now() <= REFRESH_LEAD_MS * 2) {
@@ -248,6 +265,7 @@ export function startAuthSync() {
     if (document.visibilityState === "visible") refreshIfNeeded();
   });
   window.addEventListener("pageshow", refreshIfNeeded);
+  window.addEventListener("focus", refreshIfNeeded);
 
   // 冷启动先用本地过期时间恢复定时器，再向后端确认会话
   const stored = readStoredExpiry();

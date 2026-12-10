@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 
@@ -62,6 +63,18 @@ public static class StaticFileExtensions
                         "default-src 'none'; style-src 'unsafe-inline'";
             }
         });
+
+        // 未命中的上传路径直接 404，落到兜底授权会变成 401
+        app.Use(async (context, next) =>
+        {
+            if (context.Request.Path.StartsWithSegments("/uploads"))
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            await next(context);
+        });
     }
 
     /// <summary>
@@ -88,12 +101,14 @@ public static class StaticFileExtensions
         });
     }
 
-    /// <summary>前端构建产物（wwwroot）的默认文档与静态文件</summary>
+    /// <summary>
+    ///     前端构建产物（wwwroot）的静态文件。默认文档交给 UseSpaFallback：
+    ///     只有它会在网关部署时注入路径前缀
+    /// </summary>
     public static void UseSpaStaticFiles(this WebApplication app)
     {
         var webRootFileProvider = CreateWebRootFileProvider(app);
 
-        app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = webRootFileProvider });
         app.UseStaticFiles(new StaticFileOptions
         {
             FileProvider = webRootFileProvider,
@@ -130,8 +145,26 @@ public static class StaticFileExtensions
                 return;
             }
 
+            var basePath = context.Request.PathBase.HasValue
+                ? $"{context.Request.PathBase.Value}/"
+                : "/";
+
+            string html;
+            using (var reader = new StreamReader(indexFile.CreateReadStream(), Encoding.UTF8))
+            {
+                html = await reader.ReadToEndAsync(context.RequestAborted);
+            }
+
+            // 网关部署挂在 /app/{appname} 下：注入 base 与运行时前缀，前端据此拼接接口与静态资源
+            var escapedBase = basePath.Replace("\\", "\\\\").Replace("\"", "\\\"");
+            html = html.Replace(
+                "<head>",
+                $"<head><base href=\"{basePath}\"><script>window.__ATLAS_BASE__=\"{escapedBase}\";</script>",
+                StringComparison.OrdinalIgnoreCase);
+
             context.Response.ContentType = "text/html; charset=utf-8";
-            await context.Response.SendFileAsync(indexFile);
+            context.Response.Headers.CacheControl = "no-cache";
+            await context.Response.WriteAsync(html, context.RequestAborted);
         });
     }
 

@@ -3,7 +3,7 @@ import { createAtlasClient } from "../services/atlasClient";
 import * as authSession from "../services/authSession";
 import { hasHostPermission, requestHostPermission } from "../services/permissions";
 import { getStoredServerUrl, saveServerUrl } from "../services/serverUrl";
-import { clearSession } from "../services/storage";
+import { clearSession, getExtensionToken } from "../services/storage";
 import { describeAtlasError } from "../shared/errors";
 import { normalizeServerUrl } from "../shared/serverUrl";
 import { AtlasError, type AuthSession } from "../shared/types";
@@ -26,6 +26,7 @@ export function formatExpiresAt(value: string | null | undefined): string {
 export function useExtensionConfig() {
   const serverUrl = ref<string | null>(null);
   const session = ref<AuthSession | null>(null);
+  const tokenMode = ref(false);
   const loading = ref(true);
 
   const serverHost = computed(() => {
@@ -38,46 +39,65 @@ export function useExtensionConfig() {
   });
 
   const isConfigured = computed(() => Boolean(serverUrl.value));
-  const isLoggedIn = computed(() => Boolean(session.value));
+  const isLoggedIn = computed(() => Boolean(session.value) || tokenMode.value);
   const accessTokenExpiresAt = computed(() =>
-    formatExpiresAt(session.value?.accessTokenExpiresAt),
+    tokenMode.value ? "长期有效" : formatExpiresAt(session.value?.accessTokenExpiresAt),
   );
 
   async function reload(): Promise<void> {
     loading.value = true;
     try {
-      const [storedUrl, storedSession] = await Promise.all([
+      const [storedUrl, storedSession, storedToken] = await Promise.all([
         getStoredServerUrl(),
         authSession.loadSession(),
+        getExtensionToken(),
       ]);
       serverUrl.value = storedUrl;
       session.value = storedSession;
+      tokenMode.value = Boolean(storedToken);
     } finally {
       loading.value = false;
     }
   }
 
   async function saveServer(input: string): Promise<string> {
+    const previous = serverUrl.value;
     const origin = await saveServerUrl(input);
     serverUrl.value = origin;
-    session.value = null;
+
+    // 仅地址变化时清空登录态，重复保存同一地址不应把用户踢下线
+    if (previous !== origin) {
+      session.value = null;
+      tokenMode.value = false;
+    }
+
     return origin;
   }
 
   async function login(username: string, password: string): Promise<AuthSession> {
     const result = await authSession.login(username, password);
     session.value = result;
+    tokenMode.value = false;
     return result;
+  }
+
+  async function loginWithToken(token: string): Promise<string> {
+    const username = await authSession.loginWithToken(token);
+    session.value = null;
+    tokenMode.value = true;
+    return username;
   }
 
   async function logout(): Promise<void> {
     await authSession.logout();
     session.value = null;
+    tokenMode.value = false;
   }
 
   async function clearSessionState(): Promise<void> {
     await clearSession();
     session.value = null;
+    tokenMode.value = false;
   }
 
   async function reauthorize(): Promise<boolean> {
@@ -124,6 +144,7 @@ export function useExtensionConfig() {
   return {
     serverUrl,
     session,
+    tokenMode,
     loading,
     serverHost,
     isConfigured,
@@ -132,6 +153,7 @@ export function useExtensionConfig() {
     reload,
     saveServer,
     login,
+    loginWithToken,
     logout,
     clearSessionState,
     reauthorize,

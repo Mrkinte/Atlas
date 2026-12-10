@@ -30,6 +30,7 @@ const emit = defineEmits<{
 const {
   serverUrl,
   session,
+  tokenMode,
   loading,
   serverHost,
   isConfigured,
@@ -38,6 +39,7 @@ const {
   reload,
   saveServer,
   login,
+  loginWithToken,
   logout,
   reauthorize,
   testConnection,
@@ -106,6 +108,21 @@ async function handleLogin(payload: { username: string; password: string }): Pro
   try {
     await login(payload.username, payload.password);
     show("登录成功", "success");
+    emit("session-changed");
+  } catch (loginError) {
+    authError.value = describeAtlasError(loginError).message;
+  } finally {
+    loginBusy.value = false;
+  }
+}
+
+async function handleTokenLogin(token: string): Promise<void> {
+  loginBusy.value = true;
+  authError.value = null;
+
+  try {
+    await loginWithToken(token);
+    show("扩展令牌已生效", "success");
     emit("session-changed");
   } catch (loginError) {
     authError.value = describeAtlasError(loginError).message;
@@ -204,14 +221,16 @@ function openOptions(): void {
     <section class="settings__section">
       <header class="settings__header">
         <h2 class="settings__title">账号</h2>
-        <p class="settings__description">登录后可以保存网页并读取全部卡片</p>
+        <p class="settings__description">
+          账号密码登录，或填入 Atlas 生成的扩展令牌；令牌仅允许操作卡片
+        </p>
       </header>
 
-      <template v-if="isLoggedIn && session">
+      <template v-if="isLoggedIn">
         <dl class="settings__facts">
           <div class="settings__fact">
             <dt>当前账号</dt>
-            <dd>{{ session.username }}</dd>
+            <dd>{{ tokenMode ? "扩展令牌" : session?.username }}</dd>
           </div>
           <div class="settings__fact">
             <dt>令牌到期</dt>
@@ -235,6 +254,7 @@ function openOptions(): void {
           :busy="loginBusy || loading"
           :error="authError"
           @submit="handleLogin"
+          @token-submit="handleTokenLogin"
         />
       </template>
     </section>

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Atlas 快速添加",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "把当前网页或浏览器书签快速保存到 Atlas",
   "action": { "default_popup": "popup.html", "default_title": "Atlas" },
   "options_ui": { "page": "options.html", "open_in_tab": true },

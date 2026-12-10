@@ -19,16 +19,17 @@ namespace Atlas.Extensions;
 public static class EndpointExtensions
 {
     public static IEndpointRouteBuilder MapFeatureEndpoints(
-        this IEndpointRouteBuilder app)
+        this IEndpointRouteBuilder app, DeploymentMode deploymentMode)
     {
-        app.MapAuthEndpoints();
+        app.MapAuthEndpoints(deploymentMode);
         app.MapDemoEndpoints();
         app.MapCardEndpoints();
         app.MapCardGroupEndpoints();
         app.MapImageEndpoints();
         app.MapLive2DEndpoints();
         app.MapSettingsEndpoints();
-        app.MapHttpsEndpoints();
+        // 网关部署由网关终止 TLS，Atlas 不提供证书与 HTTPS 配置
+        if (deploymentMode == DeploymentMode.Standalone) app.MapHttpsEndpoints();
         app.MapBackupEndpoints();
         app.MapSystemStatusEndpoints();
         app.MapAboutEndpoints();
@@ -66,14 +67,13 @@ public static class EndpointExtensions
     }
 
     /// <summary>
-    ///     未匹配路径的 404 兜底。未标注授权的接口会命中兜底策略返回 401，
-    ///     这里显式返回 404 并放开匿名；上传目录缺失的文件同理
+    ///     未匹配的接口路径返回 404 而不是命中兜底授权变成 401。
+    ///     上传目录不能用同样的办法：端点一旦提前选中，静态文件中间件会跳过，改为在静态文件之后单独兜底
     /// </summary>
     public static IEndpointRouteBuilder MapNotFoundFallbacks(
         this IEndpointRouteBuilder app)
     {
         app.Map("/api/{**path}", NotFound).AllowAnonymous();
-        app.Map("/uploads/{**path}", NotFound).AllowAnonymous();
         return app;
     }
 

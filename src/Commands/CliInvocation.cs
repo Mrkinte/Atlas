@@ -16,7 +16,10 @@ internal sealed record CliInvocation(
     string? DataDirectory,
     string? Username,
     CliCommand HelpTopic,
-    string[] ServerArgs)
+    string[] ServerArgs,
+    string? UnixSocket,
+    string? PathBase,
+    DeploymentMode Mode)
 {
     public bool HasCommand => Command is CliCommand.UserInfo or CliCommand.ResetPassword;
 
@@ -25,6 +28,9 @@ internal sealed record CliInvocation(
         CliCommand? command = null;
         string? dataDirectory = null;
         string? username = null;
+        string? unixSocket = null;
+        string? pathBase = null;
+        var mode = DeploymentMode.Standalone;
         string? positionalUsername = null;
         var helpRequested = false;
         var versionRequested = false;
@@ -47,6 +53,15 @@ internal sealed record CliInvocation(
                 case "--data-dir":
                     dataDirectory = RequireValue(args, ref index, arg);
                     continue;
+                case "--unix-socket":
+                    unixSocket = RequireValue(args, ref index, arg);
+                    continue;
+                case "--path-base":
+                    pathBase = RequireValue(args, ref index, arg);
+                    continue;
+                case "--deployment-mode":
+                    mode = ParseMode(RequireValue(args, ref index, arg));
+                    continue;
                 case "--user":
                     username = RequireValue(args, ref index, arg);
                     continue;
@@ -61,6 +76,24 @@ internal sealed record CliInvocation(
             if (arg.StartsWith("--data-dir=", StringComparison.Ordinal))
             {
                 dataDirectory = ValueAfterEquals(arg, "--data-dir");
+                continue;
+            }
+
+            if (arg.StartsWith("--unix-socket=", StringComparison.Ordinal))
+            {
+                unixSocket = ValueAfterEquals(arg, "--unix-socket");
+                continue;
+            }
+
+            if (arg.StartsWith("--path-base=", StringComparison.Ordinal))
+            {
+                pathBase = ValueAfterEquals(arg, "--path-base");
+                continue;
+            }
+
+            if (arg.StartsWith("--deployment-mode=", StringComparison.Ordinal))
+            {
+                mode = ParseMode(ValueAfterEquals(arg, "--deployment-mode"));
                 continue;
             }
 
@@ -100,16 +133,26 @@ internal sealed record CliInvocation(
         if (helpRequested)
             return new CliInvocation(
                 CliCommand.Help, dataDirectory, username,
-                command ?? CliCommand.None, []);
+                command ?? CliCommand.None, [], unixSocket, pathBase, mode);
 
         if (versionRequested)
             return new CliInvocation(
                 CliCommand.Version, dataDirectory, username,
-                CliCommand.None, []);
+                CliCommand.None, [], unixSocket, pathBase, mode);
 
         return new CliInvocation(
             command ?? CliCommand.None, dataDirectory, username,
-            CliCommand.None, serverArgs.ToArray());
+            CliCommand.None, serverArgs.ToArray(), unixSocket, pathBase, mode);
+    }
+
+    private static DeploymentMode ParseMode(string value)
+    {
+        return value switch
+        {
+            "gateway" => DeploymentMode.Gateway,
+            "standalone" => DeploymentMode.Standalone,
+            _ => throw new CliUsageException("--deployment-mode 只能是 gateway 或 standalone")
+        };
     }
 
     private static CliCommand SetCommand(CliCommand? current, CliCommand value)

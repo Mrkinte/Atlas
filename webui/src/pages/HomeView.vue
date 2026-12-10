@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import type { GridTransferResult } from "grid-layout-plus";
 import { getCardPlugin } from "@/cards/registry.ts";
@@ -18,8 +18,9 @@ import {
   enableSimulateMobilePlatform,
   platform,
 } from "@/config/platform.ts";
-import { isAuthenticated, logoutSession } from "@/stores/auth.ts";
+import { gatewayMode, isAuthenticated, logoutSession } from "@/stores/auth.ts";
 import { demoMode } from "@/stores/demo.ts";
+import { markFirstScreenPainted } from "@/services/firstScreenPaint.ts";
 
 /** 卡片 CRUD 编排，数据访问与保存/回滚见 useHomeCards */
 const {
@@ -79,9 +80,10 @@ const cardsByGroup = computed(() => {
 
 const hasAnyCard = computed(() => cards.value.length > 0);
 
-const emptyDescription = computed(() =>
-  hasAnyCard.value ? "当前设备暂无可显示的卡片。" : "暂无任何卡片，请先添加。",
-);
+const emptyDescription = computed(() => {
+  if (hasAnyCard.value) return "当前设备暂无可显示的卡片。";
+  return isAuthenticated.value ? "暂无任何卡片，请先添加。" : "暂无任何卡片。";
+});
 
 /** 卡片与空白区右键菜单在页面级互斥展示 */
 const cardMenu = ref<InstanceType<typeof HomeCardMenu> | null>(null);
@@ -231,13 +233,40 @@ onBeforeUnmount(() => {
   window.removeEventListener("keydown", handleDeleteKey);
 });
 
+function nextFrame() {
+  return new Promise<void>((resolve) => {
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => resolve());
+    } else {
+      setTimeout(resolve, 16);
+    }
+  });
+}
+
 onMounted(async () => {
-  await Promise.all([load(), loadGroups()]);
-  ready.value = true;
+  // 布局优先：分组先渲染，卡片数据到达后再填充
+  await loadGroups();
+  await nextTick();
+
+  try {
+    await load();
+  } finally {
+    initialLoadDone = true;
+    ready.value = true;
+    await nextTick();
+    // 等两帧确保卡片已实际绘制，再放行背景与探测
+    await nextFrame();
+    await nextFrame();
+    markFirstScreenPainted();
+  }
 });
+
+let initialLoadDone = false;
 
 // 登录态变化会改变接口下发范围（仅登录可见的卡片），需重新拉取
 watch(isAuthenticated, () => {
+  // 首次加载由 onMounted 按“分组→卡片”的顺序完成，避免抢先请求卡片
+  if (!initialLoadDone) return;
   load();
 });
 </script>
@@ -271,7 +300,7 @@ watch(isAuthenticated, () => {
                 添加卡片
               </n-button>
               <n-button
-                v-else-if="!isAuthenticated"
+                v-else-if="!isAuthenticated && !gatewayMode"
                 color="orange"
                 quaternary
                 @click="router.push('/login')"

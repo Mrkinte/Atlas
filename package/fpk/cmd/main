@@ -2,12 +2,21 @@
 
 LOG_FILE="${TRIM_PKGVAR}/info.log"
 PID_FILE="${TRIM_PKGVAR}/app.pid"
+# TRIM_APPDEST 就是已安装的 target 目录，网关按 ${TRIM_APPDEST}/app.sock 查找
+SOCKET_FILE="${TRIM_APPDEST}/app.sock"
 
-# write the command to start your program here 
+# 访问方式：gateway（飞牛网关，默认）或 standalone（独立部署）
+DEPLOYMENT_MODE="${wizard_deployment:-gateway}"
+case "${DEPLOYMENT_MODE}" in
+    gateway|standalone) ;;
+    *) DEPLOYMENT_MODE="gateway" ;;
+esac
+
+# 端口留给独立部署直连，Unix Socket 供飞牛统一网关转发
 CMD="
 cd \"${TRIM_APPDEST}/server\" || exit 1
 export ATLAS_DATA_DIR=\"${TRIM_PKGVAR}\"
-exec ./atlas --urls \"http://0.0.0.0:${wizard_port}\"
+exec ./atlas --urls \"http://0.0.0.0:${wizard_port}\" --unix-socket \"${SOCKET_FILE}\" --path-base \"/app/atlas-fnos\" --deployment-mode \"${DEPLOYMENT_MODE}\"
 "
 
 log_msg() {

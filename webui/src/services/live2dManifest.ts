@@ -4,6 +4,7 @@
  */
 
 import { fetchLive2dAssetJson } from "@/apis/modules/live2d.ts";
+import { withBase } from "@/utils/basePath.ts";
 
 /** 用动作组名与文件定位 model3.json 中的动作，展示名由清单提供 */
 export interface Live2dManifestMotion {
@@ -108,7 +109,7 @@ const TEXT_MAX_LENGTH = 512;
 
 /** <stem>.model3.json → <stem>.live2d.json；非标准命名返回 undefined */
 export function resolveLive2dManifestUrl(modelPath: string): string | undefined {
-  const url = new URL(modelPath, document.baseURI);
+  const url = new URL(withBase(modelPath), document.baseURI);
   if (!/\.model3\.json$/i.test(url.pathname)) return undefined;
 
   url.pathname = url.pathname.replace(/\.model3\.json$/i, ".live2d.json");
@@ -134,7 +135,7 @@ export async function loadLive2dManifest(modelPath: string): Promise<Live2dManif
 export async function loadLive2dRuntimeOptions(modelPath: string): Promise<Live2dRuntimeOptions> {
   const empty: Live2dRuntimeOptions = { motions: [], expressions: [] };
 
-  const data = await fetchLive2dAssetJson(new URL(modelPath, document.baseURI));
+  const data = await fetchLive2dAssetJson(new URL(withBase(modelPath), document.baseURI));
   if (data === undefined) return empty;
   if (typeof data !== "object" || data === null) return empty;
 

@@ -2,6 +2,7 @@
 import { settings } from "@/stores/settings.ts";
 import { useSettingsSave } from "@/composables/useSettingsSave.ts";
 import { normalizeHexColor } from "@/utils/colorConverter.ts";
+import { withBase } from "@/utils/basePath.ts";
 import { SETTINGS_LIMITS } from "@/config/default.ts";
 import { openImageLibrary } from "@/composables/useImageLibraryHost.ts";
 import { useCommitSlider } from "@/composables/useCommitSlider.ts";
@@ -139,7 +140,7 @@ const maskSlider = useCommitSlider("backgroundMask");
           应用于按钮、开关、选中态等 Naive UI 组件，清空后使用官方默认主色
         </div>
       </div>
-      <div class="settings__row-control settings__theme-control">
+      <div class="settings__row-control">
         <n-color-picker
           :modes="['hex']"
           :show-alpha="false"
@@ -165,7 +166,7 @@ const maskSlider = useCommitSlider("backgroundMask");
       <div class="settings__background">
         <n-image
           v-if="settings.backgroundImage"
-          :src="settings.backgroundImage"
+          :src="withBase(settings.backgroundImage)"
           alt="当前背景图"
           class="settings__background-preview"
           object-fit="cover"
@@ -251,11 +252,6 @@ const maskSlider = useCommitSlider("backgroundMask");
   flex: 0 0 auto;
   width: auto;
   max-width: none;
-}
-
-.settings__theme-control {
-  align-items: center;
-  gap: 16px;
 }
 
 .settings__background {

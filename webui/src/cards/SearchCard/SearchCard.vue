@@ -94,6 +94,8 @@ onMounted(() => {
             :src="currentEngine.icon"
             alt=""
             class="search-bar__engine-icon"
+            loading="lazy"
+            decoding="async"
           />
           <span>{{ currentEngine.label }}</span>
         </n-button>

@@ -6,6 +6,7 @@ import Delete24Regular from "@vicons/fluent/es/Delete24Regular.js";
 import { deleteImage, listImages, uploadImageWithProgress } from "@/apis/modules/images.ts";
 import { NETWORK_ERROR } from "@/config/messages.ts";
 import type { components } from "@/apis/schema";
+import { withBase } from "@/utils/basePath.ts";
 import { fetchSiteFavicon } from "@/services/favicon.ts";
 import { isValidHttpUrl } from "@/cards/ServiceCard/target.ts";
 import {
@@ -253,7 +254,11 @@ function handleShowChange(visible: boolean) {
             <div v-if="items.length" class="library__grid">
               <div v-for="item in items" :key="item.id" class="library__item">
                 <div class="library__preview">
-                  <n-image :alt="item.originalName" :src="item.url" object-fit="contain" />
+                  <n-image
+                    :alt="item.originalName"
+                    :src="withBase(item.url)"
+                    object-fit="contain"
+                  />
                 </div>
                 <n-ellipsis :tooltip="true" class="library__name">
                   {{ item.originalName }}

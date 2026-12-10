@@ -7,6 +7,7 @@ import ArrowUpload24Regular from "@vicons/fluent/es/ArrowUpload24Regular.js";
 import Delete24Regular from "@vicons/fluent/es/Delete24Regular.js";
 import ImageMultiple24Regular from "@vicons/fluent/es/ImageMultiple24Regular.js";
 import type { CardEditorExpose } from "@/cards/types.ts";
+import { withBase } from "@/utils/basePath.ts";
 import { openImageLibrary } from "@/composables/useImageLibraryHost.ts";
 import { uploadImageWithProgress } from "@/apis/modules/images.ts";
 import { IMAGE_UPLOAD_LIMITS } from "@/composables/useImageUpload.ts";
@@ -221,7 +222,7 @@ defineExpose({ validate, getConfig } satisfies CardEditorExpose);
         <n-tooltip placement="left" trigger="hover">
           <template #trigger>
             <div class="slide-editor__thumb" @click="handleReplaceSlide(index)">
-              <img :src="item.url" alt="" />
+              <img :src="withBase(item.url)" alt="" />
               <span class="slide-editor__badge">{{ index + 1 }}</span>
             </div>
           </template>

@@ -185,6 +185,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/extension/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExtensionAccessTokenStatusResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExtensionAccessTokenResponse"];
+                    };
+                };
+            };
+        };
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/extension/login": {
         parameters: {
             query?: never;
@@ -462,12 +533,14 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description No Content */
-                204: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["LoginResponse"];
+                    };
                 };
             };
         };
@@ -1669,6 +1742,8 @@ export interface components {
         AuthStatusResponse: {
             isAuthenticated?: boolean;
             username?: null | string;
+            /** 服务端部署形态为飞牛网关 */
+            gatewayMode?: boolean;
         };
         BackupInspectResponse: {
             /** Format: int32 */
@@ -1833,6 +1908,17 @@ export interface components {
         };
         ExtensionRefreshRequest: {
             refreshToken: string;
+        };
+        ExtensionAccessTokenStatusResponse: {
+            /** @description 令牌签名尾部 12 位，仅用于展示 */
+            prefix?: null | string;
+            /** Format: date-time */
+            expiresAt?: null | string;
+        };
+        ExtensionAccessTokenResponse: {
+            token?: string;
+            /** Format: date-time */
+            expiresAt?: string;
         };
         ExtensionTokenResponse: {
             username?: string;

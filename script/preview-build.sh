@@ -1,25 +1,23 @@
 #!/usr/bin/env bash
 #
-# Atlas 本地构建与发版入口
+# Atlas 发版与开发版触发入口
 #
 # 版本号唯一来源是 git tag（vX.Y.Z），解析规则与仓库根目录 Directory.Build.targets 保持一致。
-# 正式发版先把 script/UPDATE.md 提交为 chore(release): vX.Y.Z 的标记提交，
-# 再推送 main 与标签；编译、打包与 Release 发布由 GitHub Actions 完成。
+# 本脚本只负责版本计算与推送标签，编译、打包全部由 GitHub Actions 完成：
+#   - 开发版推送 dev-<时间戳> 标签，产物仅上传到 Actions Artifacts，不同步 AtomGit；
+#   - 正式版先把 script/UPDATE.md 提交为 chore(release): vX.Y.Z 的标记提交，
+#     再推送 main 与 vX.Y.Z 标签，由 Actions 打包并发布 Release。
 #
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR" || exit 1
 
-WEBUI_DIR="$ROOT_DIR/webui"
-ATLAS_PROJECT="$ROOT_DIR/src/atlas.csproj"
-PUBLISH_DIR="$ROOT_DIR/bin"
 # 脚本启动时已 cd 到仓库根目录，这里用相对路径给 git 命令使用
 UPDATE_FILE="script/UPDATE.md"
 
 MODE="dev"
 MODE_SET=0
-RUNTIME="linux-x64"
 PREVIEW_ONLY=0
 VERSION=""
 BASE_TAG=""
@@ -38,20 +36,20 @@ usage() {
 用法: bash script/preview-build.sh [选项]
 
 模式:
-  --dev                构建开发版（默认）。标签提交上为 X.Y.Z，标签之后为 X.Y.Z-dev
+  --dev                触发开发版（默认）。创建并推送 dev-<时间戳> 标签，由 Actions 编译
   --release            发布正式版。按约定式提交计算下一个版本，确认后创建并推送标签
-  --preview            只预览版本号，不做构建与变更（可配合 --release 预览下一个版本）
+  --preview            只预览版本号，不创建标签（可配合 --release 预览下一个版本）
 
 选项:
-  -r, --runtime RID    开发版构建目标运行时，默认 linux-x64，例如 linux-x64、linux-arm64、win-x64
   -h, --help           显示本帮助
 
 流程:
   1. 解析并预览版本号，人工确认后才继续
-  2. 开发版依次询问是否编译 webui、atlas，产物输出到 bin/
-  3. 正式版要求 script/UPDATE.md 有待提交的更新日志，先提交为
+  2. 开发版：工作区必须干净，创建并推送 dev-<时间戳> 标签；
+     编译、打包由 GitHub Actions 完成，产物仅在 Actions Artifacts 下载，不同步 AtomGit
+  3. 正式版：要求 script/UPDATE.md 有待提交的更新日志，先提交为
      chore(release): vX.Y.Z 的标记提交，再推送 main 与标签；
-     编译、打包与发布交给 GitHub Actions
+     编译、打包与 Release 发布交给 GitHub Actions
 
 版本约定:
   - 唯一来源是 git tag（vX.Y.Z），规则与 Directory.Build.targets 一致
@@ -60,11 +58,10 @@ usage() {
     BREAKING CHANGE 或 feat!: -> major，feat -> minor，其余 -> patch
 
 示例:
-  bash script/preview-build.sh                        # 开发版构建，逐项确认
+  bash script/preview-build.sh                        # 推送 dev 标签，交给 Actions 编译
   bash script/preview-build.sh --preview              # 只看开发版版本号
   bash script/preview-build.sh --release --preview    # 只看下一个正式版本号
   bash script/preview-build.sh --release              # 提交更新日志、推送 main 与标签
-  bash script/preview-build.sh -r linux-arm64         # 交叉构建 linux-arm64
 EOF
 }
 
@@ -209,14 +206,6 @@ while [ $# -gt 0 ]; do
         --preview | --dry-run)
             PREVIEW_ONLY=1
             ;;
-        -r | --runtime)
-            [ $# -ge 2 ] || die "选项 $1 需要指定运行时，例如 linux-x64"
-            RUNTIME="$2"
-            shift
-            ;;
-        --runtime=*)
-            RUNTIME="${1#*=}"
-            ;;
         *)
             die "未知参数: $1（使用 --help 查看用法）"
             ;;
@@ -224,7 +213,6 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-[ -n "$RUNTIME" ] || die "--runtime 不能为空"
 require_git
 
 # ---------------------------------------------------------------------------
@@ -269,43 +257,28 @@ fi
 
 VERSION="$(dev_version)"
 
-log "构建模式：开发版"
+log "开发版模式"
 log "当前分支：$(git branch --show-current)"
 log "最近标签：$(last_tag)"
-if [ -n "$(git describe --tags --exact-match --match 'v*' HEAD 2>/dev/null)" ]; then
-    log "当前提交正好在标签上，产物版本为正式版本。"
-fi
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-    log "工作区有未提交改动（不会体现在版本号里）。"
-fi
 log "构建版本：${VERSION}"
+log "本地不再编译，推送 dev 标签后由 GitHub Actions 编译，产物仅在 Actions Artifacts 下载。"
 
 if [ "$PREVIEW_ONLY" = "1" ]; then
-    log "预览模式，未执行构建。"
+    log "预览模式，未创建标签。"
     exit 0
 fi
 
-ask_yes "确认使用版本 ${VERSION} 继续构建?" || die "已取消构建"
-
-# ---------------------------------------------------------------------------
-# 本地构建
-# ---------------------------------------------------------------------------
-if ask_yes "是否编译 webui?"; then
-    [ -d "$WEBUI_DIR" ] || die "目录不存在: $WEBUI_DIR"
-    (cd "$WEBUI_DIR" && npm run build) || die "webui 编译失败"
-else
-    log "跳过 webui 编译"
+# Actions 只能编译已提交内容，工作区有改动时先拦住，避免产物与预期不一致
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    die "工作区有未提交改动，请先提交后再触发开发版构建"
 fi
 
-if ask_yes "是否编译 atlas（${RUNTIME}，Release）?"; then
-    rm -rf "$PUBLISH_DIR"
-    dotnet publish "$ATLAS_PROJECT" -r "$RUNTIME" -c Release -o "$PUBLISH_DIR" || die "atlas 编译失败"
-else
-    log "跳过 atlas 编译"
+DEV_TAG="dev-$(date -u +%Y%m%d-%H%M%S)"
+if git rev-parse -q --verify "refs/tags/${DEV_TAG}" >/dev/null; then
+    die "标签 ${DEV_TAG} 已存在"
 fi
 
-log ""
-log "完成：版本 ${VERSION}（${RUNTIME}）"
-if [ -d "$PUBLISH_DIR" ]; then
-    log "产物目录：$PUBLISH_DIR"
-fi
+ask_yes "确认创建并推送标签 ${DEV_TAG}?" || die "已取消"
+git tag -a "$DEV_TAG" -m "$DEV_TAG" || die "创建标签 ${DEV_TAG} 失败"
+git push origin "$DEV_TAG" || die "推送标签 ${DEV_TAG} 失败"
+log "标签 ${DEV_TAG} 已推送，编译由 GitHub Actions 执行，产物见该次运行的 Artifacts"

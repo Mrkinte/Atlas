@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Claims;
 using Atlas.Features.Auth.Contracts;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -8,23 +9,41 @@ namespace Atlas.Features.Auth;
 public static class AuthEndpoints
 {
     public static IEndpointRouteBuilder MapAuthEndpoints(
-        this IEndpointRouteBuilder endpoints)
+        this IEndpointRouteBuilder endpoints, DeploymentMode deploymentMode)
     {
         var group = endpoints.MapGroup("/api/auth").WithTags("Auth");
 
-        // 匿名：登录、查询状态、刷新令牌；其余端点受兜底授权策略保护
-        group.MapPost("/login", Login).AllowAnonymous().RequireIpRateLimit(IpRateLimitPolicies.Auth);
-        group.MapPost("/extension/login", ExtensionLogin).AllowAnonymous().RequireIpRateLimit(IpRateLimitPolicies.Auth);
-        group.MapPost("/extension/refresh", ExtensionRefresh).AllowAnonymous().RequireIpRateLimit(IpRateLimitPolicies.Refresh);
-        // 未携带有效访问令牌也要能登出，因此匿名可调用；只吊销刷新令牌，不写 Cookie
+        // 网关部署由网关校验登录态，密码登录、令牌刷新与账户凭据维护一律不开放
+        if (deploymentMode == DeploymentMode.Standalone)
+        {
+            group.MapPost("/login", Login).AllowAnonymous().RequireIpRateLimit(IpRateLimitPolicies.Auth);
+            group.MapPost("/extension/login", ExtensionLogin).AllowAnonymous().RequireIpRateLimit(IpRateLimitPolicies.Auth);
+            group.MapPost("/extension/refresh", ExtensionRefresh).AllowAnonymous().RequireIpRateLimit(IpRateLimitPolicies.Refresh);
+            group.MapPost("/refresh", Refresh).AllowAnonymous().RequireIpRateLimit(IpRateLimitPolicies.Refresh);
+            group.MapPost("/reset-password", ResetPassword).RequireAuthorization();
+            group.MapPost("/change-username", ChangeUsername).RequireAuthorization();
+        }
+
+        // 匿名：查询状态、登出；其余端点受兜底授权策略保护
         group.MapPost("/extension/logout", ExtensionLogout).AllowAnonymous();
-        group.MapGet("/status", GetStatus).AllowAnonymous();
-        group.MapPost("/refresh", Refresh).AllowAnonymous().RequireIpRateLimit(IpRateLimitPolicies.Refresh);
+        // 已登录管理员为浏览器扩展签发/查看/失效长期令牌，两种部署形态都可用
+        group.MapGet("/extension/token", GetExtensionToken).RequireAuthorization();
+        group.MapPost("/extension/token", IssueExtensionToken).RequireAuthorization();
+        group.MapDelete("/extension/token", RevokeExtensionToken).RequireAuthorization();
+        group.MapGet("/status", (
+                ClaimsPrincipal principal,
+                HttpContext httpContext,
+                DeploymentMode mode,
+                string? debug) => GetStatus(
+                principal,
+                httpContext,
+                mode,
+                string.Equals(debug, "1", StringComparison.Ordinal)
+                || string.Equals(debug, "true", StringComparison.OrdinalIgnoreCase)))
+            .AllowAnonymous();
         // 匿名可调用：访问令牌过期时授权中间件会先拒绝请求，刷新令牌就没法吊销了，
         // 所以登出自己处理两种凭证
         group.MapPost("/logout", Logout).AllowAnonymous();
-        group.MapPost("/reset-password", ResetPassword).RequireAuthorization();
-        group.MapPost("/change-username", ChangeUsername).RequireAuthorization();
 
         return endpoints;
     }
@@ -145,18 +164,102 @@ public static class AuthEndpoints
         return TypedResults.NoContent();
     }
 
+    private static async Task<Results<Ok<ExtensionAccessTokenResponse>, UnauthorizedHttpResult>>
+        IssueExtensionToken(
+            ClaimsPrincipal principal,
+            AuthService authService,
+            AuthTokenService tokenService,
+            ExtensionTokenStore tokenStore,
+            CancellationToken ct)
+    {
+        if (!int.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return TypedResults.Unauthorized();
+
+        var user = await authService.FindByIdAsync(userId, ct);
+
+        if (user is null) return TypedResults.Unauthorized();
+
+        // 每次生成都推进版本号，之前签发的令牌立即失效
+        var version = await tokenStore.RotateAsync(ct);
+        var (token, expiresAt) = tokenService.GenerateExtensionToken(
+            user.Id, user.Username, user.PasswordVersion, version);
+
+        // 只保留签名尾部 12 位用于展示，令牌本体不落库
+        await tokenStore.SaveIssuedAsync(token[^12..], expiresAt, ct);
+
+        return TypedResults.Ok(new ExtensionAccessTokenResponse
+        {
+            Token = token,
+            ExpiresAt = expiresAt
+        });
+    }
+
+    private static async Task<Ok<ExtensionAccessTokenStatusResponse>> GetExtensionToken(
+        ExtensionTokenStore tokenStore,
+        CancellationToken ct)
+    {
+        var (prefix, expiresAt) = await tokenStore.GetInfoAsync(ct);
+
+        return TypedResults.Ok(new ExtensionAccessTokenStatusResponse
+        {
+            Prefix = prefix,
+            ExpiresAt = expiresAt
+        });
+    }
+
+    private static async Task<NoContent> RevokeExtensionToken(
+        ExtensionTokenStore tokenStore,
+        CancellationToken ct)
+    {
+        await tokenStore.RevokeAsync(ct);
+
+        return TypedResults.NoContent();
+    }
+
     // 未登录也返回 200，由前端按 isAuthenticated 决定跳转，避免把 401 当错误处理
-    private static Ok<AuthStatusResponse> GetStatus(ClaimsPrincipal principal)
+    private static Ok<AuthStatusResponse> GetStatus(
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        DeploymentMode mode,
+        bool debug)
     {
         var username = principal.Identity?.IsAuthenticated == true
             ? principal.FindFirstValue(ClaimTypes.Name)
-            : null;
+            : httpContext.Items[GatewaySessionMiddleware.SessionIssuedItem] as string;
 
-        return TypedResults.Ok(new AuthStatusResponse
+        var response = new AuthStatusResponse
         {
             IsAuthenticated = username is not null,
-            Username = username
-        });
+            Username = username,
+            GatewayMode = mode == DeploymentMode.Gateway
+        };
+
+        if (debug) response.Gateway = BuildGatewayDebug(httpContext);
+
+        return TypedResults.Ok(response);
+    }
+
+    private static GatewayDebugInfo BuildGatewayDebug(HttpContext httpContext)
+    {
+        var request = httpContext.Request;
+        var peer = AuthRoleService.GetPeerAddress(httpContext);
+
+        return new GatewayDebugInfo
+        {
+            GatewayRequest = AuthRoleService.IsGatewayRequest(httpContext),
+            ViaSocket = peer is null,
+            ViaLoopback = peer is not null && IPAddress.IsLoopback(peer),
+            PeerIsLocal = AuthRoleService.IsLocalPeer(peer),
+            PeerIp = peer?.ToString(),
+            ClientIp = httpContext.Connection.RemoteIpAddress?.ToString(),
+            HasUserHeader = !string.IsNullOrWhiteSpace(
+                request.Headers[AuthRoleService.UserIdHeader]),
+            IsAdminHeader = request.Headers[AuthRoleService.AdminHeader].ToString(),
+            UsernameHeader = request.Headers[AuthRoleService.UsernameHeader].ToString(),
+            Scheme = request.Scheme,
+            Host = request.Host.Value,
+            PathBase = request.PathBase.Value
+        };
     }
 
     private static async Task<Results<Ok<LoginResponse>, UnauthorizedHttpResult>> Refresh(
@@ -264,19 +367,20 @@ public static class AuthEndpoints
             return TypedResults.Unauthorized();
 
         // 密码版本 +1 让旧访问令牌立即失效，刷新令牌全部吊销，改密后必须重新登录
-        await authService.ChangeCredentialAsync(
-            userId, user.PasswordVersion, request.NewPassword, ct: ct);
+        await authService.ChangePasswordAsync(
+            userId, user.PasswordVersion, request.NewPassword, ct);
         DeleteAuthCookies(httpContext);
 
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<NoContent, UnauthorizedHttpResult, ProblemHttpResult>>
+    private static async Task<Results<Ok<LoginResponse>, UnauthorizedHttpResult, ProblemHttpResult>>
         ChangeUsername(
             ChangeUsernameRequest request,
             ClaimsPrincipal principal,
             HttpContext httpContext,
             AuthService authService,
+            AuthTokenService tokenService,
             CancellationToken ct)
     {
         var idValue = principal.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -296,25 +400,32 @@ public static class AuthEndpoints
         if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
             return TypedResults.Unauthorized();
 
-        if (string.Equals(user.Username, username, StringComparison.Ordinal))
-            return TypedResults.NoContent();
+        if (!string.Equals(user.Username, username, StringComparison.Ordinal))
+        {
+            var taken = await authService.IsUsernameTakenAsync(username, userId, ct);
 
-        var taken = await authService.IsUsernameTakenAsync(username, userId, ct);
+            if (taken) return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict);
 
-        if (taken) return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict);
+            await authService.ChangeUsernameAsync(userId, username, ct);
+        }
 
-        // 会话里仍是旧用户名：密码版本 +1 让已签发的访问令牌失效，刷新令牌一并吊销
-        await authService.ChangeCredentialAsync(
-            userId, user.PasswordVersion, newUsername: username, ct: ct);
-        DeleteAuthCookies(httpContext);
+        // 保留现有会话，只重签访问令牌让其中的用户名同步为新值
+        var (token, expiresAt) = tokenService.GenerateToken(user.Id, username, user.PasswordVersion);
 
-        return TypedResults.NoContent();
+        httpContext.Response.Cookies.Append(
+            AuthCookie.NameFor(httpContext.Request),
+            token,
+            AuthCookie.Options(httpContext.Request, expiresAt));
+
+        return TypedResults.Ok(new LoginResponse
+        {
+            Username = username,
+            ExpiresAt = expiresAt
+        });
     }
 
     private static void DeleteAuthCookies(HttpContext httpContext)
     {
-        var options = AuthCookie.Options(httpContext.Request, DateTime.UtcNow.AddDays(-1));
-        httpContext.Response.Cookies.Delete(AuthCookie.NameFor(httpContext.Request), options);
-        httpContext.Response.Cookies.Delete(AuthCookie.RefreshNameFor(httpContext.Request), options);
+        AuthCookie.Delete(httpContext);
     }
 }

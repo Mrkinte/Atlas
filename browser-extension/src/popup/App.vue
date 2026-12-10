@@ -33,6 +33,7 @@ const {
   reload: reloadConfig,
   saveServer,
   login,
+  loginWithToken,
   clearSessionState,
 } = useExtensionConfig();
 const {
@@ -105,6 +106,21 @@ async function handleLogin(payload: { username: string; password: string }): Pro
   try {
     await login(payload.username, payload.password);
     show("登录成功", "success");
+    await loadWorkspace();
+  } catch (loginFailure) {
+    loginError.value = describeAtlasError(loginFailure).message;
+  } finally {
+    loginBusy.value = false;
+  }
+}
+
+async function handleTokenLogin(token: string): Promise<void> {
+  loginBusy.value = true;
+  loginError.value = null;
+
+  try {
+    await loginWithToken(token);
+    show("扩展令牌已生效", "success");
     await loadWorkspace();
   } catch (loginFailure) {
     loginError.value = describeAtlasError(loginFailure).message;
@@ -200,7 +216,7 @@ onMounted(async () => {
             <span class="brand__host">{{ serverHost || "未连接服务器" }}</span>
             <template v-if="isConfigured">
               <span aria-hidden="true">·</span>
-              <span class="brand__user">{{ isLoggedIn ? session?.username : "未登录" }}</span>
+              <span class="brand__user">{{ isLoggedIn ? session?.username ?? "扩展令牌" : "未登录" }}</span>
             </template>
           </span>
         </div>
@@ -259,8 +275,13 @@ onMounted(async () => {
       </section>
 
       <section v-else-if="!isLoggedIn" class="gate">
-        <StatusBanner tone="info">登录 Atlas 账号后即可保存网页与导入书签</StatusBanner>
-        <LoginForm :busy="loginBusy" :error="loginError" @submit="handleLogin" />
+        <StatusBanner tone="info">登录 Atlas 账号或使用扩展令牌后即可保存网页与导入书签</StatusBanner>
+        <LoginForm
+          :busy="loginBusy"
+          :error="loginError"
+          @submit="handleLogin"
+          @token-submit="handleTokenLogin"
+        />
       </section>
 
       <div v-else-if="workspaceLoading" class="popup__center"><Spinner size="lg" /></div>

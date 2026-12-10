@@ -1,8 +1,9 @@
 import { ref } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import HomeView from "@/pages/HomeView.vue";
-import { ensureSession } from "@/stores/auth";
+import { ensureSession, gatewayMode } from "@/stores/auth";
 import { demoMode } from "@/stores/demo.ts";
+import { ROUTER_BASE } from "@/utils/basePath.ts";
 
 /** 守卫确认会话与懒加载期间驱动整屏 loading */
 export const routeLoading = ref(false);
@@ -28,7 +29,7 @@ const routes = [
 ];
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(ROUTER_BASE),
   routes,
 });
 
@@ -44,6 +45,9 @@ router.beforeEach(async (to) => {
   // 访问令牌过期但刷新令牌有效时自动续期
   if (await ensureSession()) return true;
 
+  // 网关模式的访客没有 Atlas 密码，不引导到登录页
+  if (gatewayMode.value) return { path: "/" };
+
   return { path: "/login", query: { redirect: to.fullPath } };
 });
 
@@ -58,9 +62,15 @@ router.onError(() => {
 // 刷新令牌过期或被吊销时退回登录页
 window.addEventListener("auth:expired", () => {
   const current = router.currentRoute.value;
-  if (current.meta.requiresAuth) {
-    router.push({ path: "/login", query: { redirect: current.fullPath } });
+  if (!current.meta.requiresAuth) return;
+
+  // 网关模式没有可用的登录表单，回首页而不是登录页
+  if (gatewayMode.value) {
+    router.push("/");
+    return;
   }
+
+  router.push({ path: "/login", query: { redirect: current.fullPath } });
 });
 
 export default router;
