@@ -105,6 +105,175 @@ public sealed class DockerStatusService : IDisposable
         }
     }
 
+    internal async Task<DockerContainerPortsResult> GetContainerPortsAsync(
+        string? endpoint,
+        CancellationToken ct)
+    {
+        var resolved = string.IsNullOrWhiteSpace(endpoint)
+            ? _defaultEndpoint
+            : endpoint.Trim();
+
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var client = EnsureClient(resolved);
+            if (client is null) return new DockerContainerPortsResult(false, []);
+
+            try
+            {
+                var containers = await GetJsonAsync(
+                    client,
+                    "/containers/json?all=1",
+                    DockerJsonContext.Default.DockerApiContainerArray,
+                    ct);
+
+                var items = new DockerContainerPorts[containers.Length];
+                for (var index = 0; index < containers.Length; index++)
+                {
+                    var container = containers[index];
+                    var name = container.Names is { Length: > 0 }
+                        ? container.Names[0].TrimStart('/')
+                        : string.Empty;
+
+                    var ports = container.Ports ?? [];
+                    if (!HasPublishedTcp(ports) && !string.IsNullOrEmpty(container.Id))
+                        ports = await GetInspectedPortsAsync(client, container.Id!, ct);
+
+                    items[index] = new DockerContainerPorts(
+                        container.Id ?? string.Empty,
+                        name,
+                        container.Image ?? string.Empty,
+                        container.State ?? string.Empty,
+                        ports);
+                }
+
+                return new DockerContainerPortsResult(true, items);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception e) when (
+                e is HttpRequestException or IOException or JsonException
+                    or TaskCanceledException)
+            {
+                _logger.LogDebug(e, "读取 Docker 容器端口失败");
+                return new DockerContainerPortsResult(false, []);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    // 列表接口不返回 host 网络与已停止容器的端口：前者用镜像 EXPOSE，后者用端口绑定
+    private static async Task<DockerApiPort[]> GetInspectedPortsAsync(
+        HttpClient client,
+        string id,
+        CancellationToken ct)
+    {
+        var inspect = await TryGetJsonAsync(
+            client,
+            $"/containers/{Uri.EscapeDataString(id)}/json",
+            DockerJsonContext.Default.DockerApiContainerInspect,
+            ct);
+
+        return ResolvePorts(inspect);
+    }
+
+    internal static DockerApiPort[] ResolvePorts(DockerApiContainerInspect? inspect)
+    {
+        if (inspect is null) return [];
+
+        if (string.Equals(
+                inspect.HostConfig?.NetworkMode, "host", StringComparison.OrdinalIgnoreCase))
+        {
+            var exposed = FromExposedPorts(inspect.Config?.ExposedPorts);
+            return exposed.Length > 0
+                ? exposed
+                : FromPortBindings(inspect.HostConfig?.PortBindings);
+        }
+
+        return FromPortBindings(inspect.HostConfig?.PortBindings);
+    }
+
+    internal static DockerApiPort[] FromExposedPorts(
+        Dictionary<string, DockerApiExposedPort?>? exposed)
+    {
+        if (exposed is null || exposed.Count == 0) return [];
+
+        var ports = new List<DockerApiPort>(exposed.Count);
+        foreach (var key in exposed.Keys)
+        {
+            if (!TryParsePortKey(key, out var port, out var type)) continue;
+            if (!string.Equals(type, "tcp", StringComparison.OrdinalIgnoreCase)) continue;
+
+            ports.Add(new DockerApiPort
+            {
+                PrivatePort = port,
+                PublicPort = port,
+                Type = type
+            });
+        }
+
+        return [.. ports];
+    }
+
+    internal static DockerApiPort[] FromPortBindings(
+        Dictionary<string, DockerApiPortBinding[]>? bindings)
+    {
+        if (bindings is null || bindings.Count == 0) return [];
+
+        var ports = new List<DockerApiPort>();
+        foreach (var (key, values) in bindings)
+        {
+            if (values is null) continue;
+            if (!TryParsePortKey(key, out var privatePort, out var type)) continue;
+            if (!string.Equals(type, "tcp", StringComparison.OrdinalIgnoreCase)) continue;
+
+            foreach (var binding in values)
+            {
+                if (!int.TryParse(binding.HostPort, out var publicPort) || publicPort <= 0)
+                    continue;
+
+                ports.Add(new DockerApiPort
+                {
+                    Ip = string.IsNullOrWhiteSpace(binding.HostIp) ? null : binding.HostIp,
+                    PrivatePort = privatePort,
+                    PublicPort = publicPort,
+                    Type = type
+                });
+            }
+        }
+
+        return [.. ports];
+    }
+
+    private static bool HasPublishedTcp(DockerApiPort[] ports)
+    {
+        foreach (var port in ports)
+        {
+            if (port.PublicPort is > 0
+                && string.Equals(port.Type, "tcp", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryParsePortKey(string key, out int port, out string type)
+    {
+        port = 0;
+        type = string.Empty;
+
+        var slash = key.IndexOf('/');
+        if (slash <= 0) return false;
+
+        type = key[(slash + 1)..];
+        return int.TryParse(key[..slash], out port) && port > 0;
+    }
+
     internal static DockerSnapshot CreateDemoSnapshot()
     {
         var containers = new[]
@@ -515,11 +684,54 @@ internal sealed record DockerApiContainer
     [JsonPropertyName("State")] public string? State { get; init; }
 
     [JsonPropertyName("Status")] public string? Status { get; init; }
+
+    [JsonPropertyName("Ports")] public DockerApiPort[]? Ports { get; init; }
+}
+
+internal sealed record DockerApiPort
+{
+    [JsonPropertyName("IP")] public string? Ip { get; init; }
+
+    [JsonPropertyName("PrivatePort")] public int PrivatePort { get; init; }
+
+    [JsonPropertyName("PublicPort")] public int? PublicPort { get; init; }
+
+    [JsonPropertyName("Type")] public string? Type { get; init; }
 }
 
 internal sealed record DockerApiInfo
 {
     [JsonPropertyName("Images")] public int? Images { get; init; }
+}
+
+internal sealed record DockerApiContainerInspect
+{
+    [JsonPropertyName("Config")] public DockerApiContainerConfig? Config { get; init; }
+
+    [JsonPropertyName("HostConfig")] public DockerApiHostConfig? HostConfig { get; init; }
+}
+
+internal sealed record DockerApiContainerConfig
+{
+    [JsonPropertyName("ExposedPorts")]
+    public Dictionary<string, DockerApiExposedPort?>? ExposedPorts { get; init; }
+}
+
+internal sealed record DockerApiExposedPort;
+
+internal sealed record DockerApiHostConfig
+{
+    [JsonPropertyName("NetworkMode")] public string? NetworkMode { get; init; }
+
+    [JsonPropertyName("PortBindings")]
+    public Dictionary<string, DockerApiPortBinding[]>? PortBindings { get; init; }
+}
+
+internal sealed record DockerApiPortBinding
+{
+    [JsonPropertyName("HostIp")] public string? HostIp { get; init; }
+
+    [JsonPropertyName("HostPort")] public string? HostPort { get; init; }
 }
 
 internal sealed record DockerApiStats
@@ -560,3 +772,14 @@ internal sealed record DockerMemoryDetail
     [JsonPropertyName("total_inactive_file")]
     public long? TotalInactiveFile { get; init; }
 }
+
+internal sealed record DockerContainerPortsResult(
+    bool Available,
+    DockerContainerPorts[] Containers);
+
+internal sealed record DockerContainerPorts(
+    string Id,
+    string Name,
+    string Image,
+    string State,
+    DockerApiPort[] Ports);

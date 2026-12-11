@@ -90,6 +90,9 @@ builder.Services.AddFeatureServices();
 var deploymentMode = cli.Mode;
 builder.Services.AddSingleton(deploymentMode);
 
+var fnosDebug = bool.TryParse(builder.Configuration["Fnos:Debug"], out var fnosDebugValue)
+                && fnosDebugValue;
+
 builder.Services.AddProblemDetails();
 
 // HTTPS 的配置与证书要在 Build 之前准备好：监听地址只能在启动时确定
@@ -252,7 +255,7 @@ if (deploymentMode == DeploymentMode.Gateway)
 app.UseExtensionTokenScope();
 app.UseAuthorization();
 
-app.MapFeatureEndpoints(deploymentMode);
+app.MapFeatureEndpoints(deploymentMode, fnosDebug);
 app.MapHealthEndpoint();
 
 // 接口与上传目录未匹配时返回 404，避免被前端兜底成 index.html

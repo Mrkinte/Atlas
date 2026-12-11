@@ -5,6 +5,7 @@ using Atlas.Features.Card;
 using Atlas.Features.Demo;
 using Atlas.Features.Docker;
 using Atlas.Features.Extension;
+using Atlas.Features.Fnos;
 using Atlas.Features.Https;
 using Atlas.Features.Image;
 using Atlas.Features.IpInfo;
@@ -20,7 +21,7 @@ namespace Atlas.Extensions;
 public static class EndpointExtensions
 {
     public static IEndpointRouteBuilder MapFeatureEndpoints(
-        this IEndpointRouteBuilder app, DeploymentMode deploymentMode)
+        this IEndpointRouteBuilder app, DeploymentMode deploymentMode, bool fnosDebug = false)
     {
         app.MapAuthEndpoints(deploymentMode);
         app.MapDemoEndpoints();
@@ -37,6 +38,8 @@ public static class EndpointExtensions
         app.MapUpdateEndpoints();
         app.MapIpInfoEndpoints();
         app.MapDockerEndpoints();
+        if (deploymentMode == DeploymentMode.Gateway || fnosDebug)
+            app.MapFnosEndpoints(fnosDebug);
         app.MapCardExtensionEndpoints();
         app.MapProbeEndpoints();
         return app;

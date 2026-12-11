@@ -1,5 +1,9 @@
 import type { ServiceCardConfig } from "@/cards/ServiceCard/config.ts";
-import { isValidHttpUrl, resolveAutoServiceUrl } from "@/cards/ServiceCard/target.ts";
+import {
+  isValidHttpUrl,
+  resolveAutoServiceUrl,
+  resolveFnRemoteUrl,
+} from "@/cards/ServiceCard/target.ts";
 import { API_BASE } from "@/utils/basePath.ts";
 
 export const PROBE_TIMEOUT_MS = 5000;
@@ -19,6 +23,13 @@ export type ServiceProbeResult =
 
 /** 手动模式取第一个合法网址，即卡片默认打开的目标 */
 export function resolveProbeTarget(config: Partial<ServiceCardConfig>): string | null {
+  const remote = resolveFnRemoteUrl(
+    config.fnPrefix,
+    config.fnType,
+    config.fnGatewayPrefix,
+  );
+  if (remote) return remote;
+
   if (config.hostMode === "manual") {
     const urls = [config.url1, config.url2, config.url3]
       .map((url) => url?.trim() ?? "")

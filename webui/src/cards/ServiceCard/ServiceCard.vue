@@ -5,7 +5,11 @@ import Image24Regular from "@vicons/fluent/es/Image24Regular.js";
 import { SERVICE_PROBE_KEY } from "@/composables/serviceProbeContext.ts";
 import type { ServiceCardConfig } from "@/cards/ServiceCard/config.ts";
 import { withBase } from "@/utils/basePath.ts";
-import { isValidHttpUrl, resolveAutoServiceUrl } from "@/cards/ServiceCard/target.ts";
+import {
+  isValidHttpUrl,
+  resolveAutoServiceUrl,
+  resolveFnRemoteUrl,
+} from "@/cards/ServiceCard/target.ts";
 
 const props = withDefaults(defineProps<Partial<ServiceCardConfig>>(), {
   name: "",
@@ -19,9 +23,12 @@ const props = withDefaults(defineProps<Partial<ServiceCardConfig>>(), {
   url3: "",
   icon: "",
   openMethod: "_blank",
+  fnType: undefined,
+  fnPrefix: "",
+  fnGatewayPrefix: "",
 });
 
-/** 首页注入的探测结果；编辑器预览等没有注入时为 null，不展示状态 */
+/** 首页注入的探测结果，编辑器预览等没有注入时为 null，不展示状态 */
 const probe = inject(SERVICE_PROBE_KEY, null);
 
 /** 有探测结果时才渲染状态点，避免未参与探测的卡片出现空占位 */
@@ -56,11 +63,11 @@ const probeTitle = computed(() => {
   if (entry.state === "probing") return "正在探测连通性";
   if (entry.state === "online") {
     return entry.via === "server"
-      ? `经 Atlas 后端探测可达，延迟 ${entry.latencyMs}ms；不代表当前设备可直接访问`
+      ? `经 Atlas 后端探测可达，延迟 ${entry.latencyMs}ms，但不代表当前设备可直接访问`
       : `可达，延迟 ${entry.latencyMs}ms`;
   }
   if (entry.reason === "mixed-content") {
-    return "当前页面为 HTTPS，浏览器禁止探测 HTTP 服务；请改用 HTTPS 地址，或通过 HTTP 访问 Atlas";
+    return "当前页面为 HTTPS，浏览器禁止探测 HTTP 服务，请改用 HTTPS 地址，或通过 HTTP 访问 Atlas";
   }
   const reason = entry.reason === "timeout" ? "探测超时" : "无法连接";
   return entry.via === "server" ? `${reason}（由 Atlas 后端探测）` : reason;
@@ -74,6 +81,11 @@ const manualUrls = computed(() =>
 );
 
 const autoUrl = computed(() => resolveAutoServiceUrl(props.port, props.path, props.protocol));
+
+/** 飞牛远程绑定的地址，局域网或未绑定时为空串 */
+const fnRemoteUrl = computed(() =>
+  resolveFnRemoteUrl(props.fnPrefix, props.fnType, props.fnGatewayPrefix),
+);
 
 const showUrlMenu = ref(false);
 const urlOptions = computed<DropdownOption[]>(() =>
@@ -93,6 +105,12 @@ function openUrl(url: string) {
 }
 
 function handleCardClick() {
+  const remote = fnRemoteUrl.value;
+  if (remote) {
+    openUrl(remote);
+    return;
+  }
+
   if (props.hostMode === "manual") {
     if (manualUrls.value.length === 1) {
       openUrl(manualUrls.value[0]);

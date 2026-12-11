@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Atlas.Features.Docker;
 using Atlas.Features.Docker.Contracts;
+using Atlas.Features.Fnos;
 
 namespace Atlas.Tests;
 
@@ -8,6 +9,65 @@ public class DockerStatusTests
 {
     private static readonly DateTimeOffset SampledAt =
         new(2026, 11, 21, 8, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void host网络容器从镜像暴露端口取端口()
+    {
+        const string json = """
+                            {
+                              "Config": {
+                                "ExposedPorts": { "8920/tcp": {}, "8096/tcp": {}, "1900/udp": {} }
+                              },
+                              "HostConfig": { "NetworkMode": "host", "PortBindings": {} }
+                            }
+                            """;
+
+        var inspect = JsonSerializer.Deserialize(
+            json, DockerJsonContext.Default.DockerApiContainerInspect);
+
+        var ports = FnosDiscoveryService.BuildPorts(
+            DockerStatusService.ResolvePorts(inspect));
+
+        Assert.Equal([8096, 8920], ports.Select(port => port.PublicPort).ToArray());
+        Assert.Equal([0, 1], ports.Select(port => port.Index).ToArray());
+        Assert.All(ports, port => Assert.Equal(port.PrivatePort, port.PublicPort));
+    }
+
+    [Fact]
+    public void 已停止容器从端口绑定恢复已发布端口()
+    {
+        const string json = """
+                            {
+                              "Config": { "ExposedPorts": { "80/tcp": {} } },
+                              "HostConfig": {
+                                "NetworkMode": "default",
+                                "PortBindings": {
+                                  "443/tcp": [ { "HostIp": "", "HostPort": "18443" } ],
+                                  "80/tcp": [
+                                    { "HostIp": "0.0.0.0", "HostPort": "18080" },
+                                    { "HostIp": "::", "HostPort": "18080" }
+                                  ]
+                                }
+                              }
+                            }
+                            """;
+
+        var inspect = JsonSerializer.Deserialize(
+            json, DockerJsonContext.Default.DockerApiContainerInspect);
+
+        var ports = FnosDiscoveryService.BuildPorts(DockerStatusService.ResolvePorts(inspect));
+
+        Assert.Equal(2, ports.Length);
+        Assert.Equal(18080, ports[0].PublicPort);
+        Assert.Equal(18443, ports[1].PublicPort);
+        Assert.Equal([0, 1], ports.Select(port => port.Index).ToArray());
+    }
+
+    [Fact]
+    public void 取不到容器详情时返回空端口()
+    {
+        Assert.Empty(DockerStatusService.ResolvePorts(null));
+    }
 
     [Fact]
     public void 聚合计数与容器字段按约定映射()

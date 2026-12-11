@@ -10,6 +10,7 @@ using Atlas.Features.Database;
 using Atlas.Features.Demo;
 using Atlas.Features.Docker;
 using Atlas.Features.Extension;
+using Atlas.Features.Fnos;
 using Atlas.Features.Https;
 using Atlas.Features.Image;
 using Atlas.Features.IpInfo;
@@ -250,6 +251,9 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<DockerStatusService>();
         services.AddDockerJsonContext();
+
+        services.AddSingleton<FnosDiscoveryService>();
+        services.AddFnosJsonContext();
 
         services.AddSingleton<UpdateService>();
         services.AddUpdateJsonContext();

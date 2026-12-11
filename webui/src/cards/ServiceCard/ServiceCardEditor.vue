@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { type FormInst, type FormRules } from "naive-ui";
 import { useAppMessage } from "@/composables/useAppMessage.ts";
 import type { CardEditorExpose } from "@/cards/types.ts";
@@ -10,6 +10,12 @@ import { openImageLibrary } from "@/composables/useImageLibraryHost.ts";
 import ServiceCard from "@/cards/ServiceCard/ServiceCard.vue";
 import type { HostMode, ProtocolMode, ServiceCardConfig } from "@/cards/ServiceCard/config.ts";
 import { isValidHttpUrl, resolveAutoServiceUrl } from "@/cards/ServiceCard/target.ts";
+import {
+  buildFnTargetOptions,
+  type FnosTargetsResponse,
+} from "@/cards/ServiceCard/fnTargets.ts";
+import { getFnosTargets } from "@/apis/modules/fnos.ts";
+import { gatewayMode } from "@/stores/auth.ts";
 
 const message = useAppMessage();
 
@@ -29,6 +35,9 @@ const editValues = reactive<ServiceCardConfig>({
   url3: props.url3 ?? "",
   icon: props.icon ?? "",
   openMethod: props.openMethod ?? "_blank",
+  fnType: props.fnType,
+  fnPrefix: props.fnPrefix ?? "",
+  fnGatewayPrefix: props.fnGatewayPrefix ?? "",
 });
 const formRef = ref<FormInst | null>(null);
 
@@ -124,8 +133,63 @@ async function validate(): Promise<boolean> {
   }
 }
 
+const fnTargets = ref<FnosTargetsResponse | null>(null);
+const fnLoading = ref(false);
+const fnTargetOptions = computed(() =>
+  buildFnTargetOptions(fnTargets.value, {
+    fnType: editValues.fnType,
+    fnPrefix: editValues.fnPrefix,
+    fnGatewayPrefix: editValues.fnGatewayPrefix,
+  }),
+);
+const fnBinding = computed<string | null>({
+  get: () =>
+    editValues.fnType && editValues.fnPrefix
+      ? `${editValues.fnType}:${editValues.fnPrefix}`
+      : null,
+  set: (value) => {
+    if (!value) {
+      editValues.fnType = undefined;
+      editValues.fnPrefix = "";
+      editValues.fnGatewayPrefix = "";
+      return;
+    }
+
+    const binding = fnTargetOptions.value.index.get(value);
+    if (!binding) return;
+
+    editValues.fnType = binding.fnType;
+    editValues.fnPrefix = binding.fnPrefix;
+    editValues.fnGatewayPrefix = binding.fnGatewayPrefix ?? "";
+  },
+});
+
+onMounted(async () => {
+  if (!gatewayMode.value) return;
+
+  fnLoading.value = true;
+  try {
+    const { data, response } = await getFnosTargets();
+    if (!response.ok || !data) {
+      message.warning("读取飞牛应用列表失败");
+      return;
+    }
+    fnTargets.value = data;
+  } catch {
+    message.warning("读取飞牛应用列表失败");
+  } finally {
+    fnLoading.value = false;
+  }
+});
+
 function getConfig() {
-  return { ...editValues };
+  const config = { ...editValues };
+  if (!config.fnType || !config.fnPrefix) {
+    delete config.fnType;
+    delete config.fnPrefix;
+    delete config.fnGatewayPrefix;
+  }
+  return config;
 }
 
 async function handleSelectIcon() {
@@ -239,6 +303,28 @@ defineExpose({ validate, getConfig } satisfies CardEditorExpose);
               ? "按当前访问 Atlas 的方式自动推断：端口访问使用端口，反代子路径访问使用路径"
               : "最多填写三个完整网址，点击卡片后从上方选择要打开哪一个"
           }}
+        </n-text>
+      </n-flex>
+    </n-form-item>
+
+    <n-form-item v-if="gatewayMode" label="飞牛远程访问">
+      <n-flex :size="4" style="width: 100%" vertical>
+        <n-select
+          v-model:value="fnBinding"
+          :loading="fnLoading"
+          :options="fnTargetOptions.options"
+          clearable
+          filterable
+          placeholder="选择应用或 Docker 端口"
+        />
+        <n-text depth="3">
+          仅飞牛远程访问（*.fnos.net、*.5ddd.com）时生效，局域网仍使用下方地址
+        </n-text>
+        <n-text
+          v-if="fnTargets && fnTargets.dockerEnabled && !fnTargets.dockerAvailable"
+          depth="3"
+        >
+          Docker 当前不可用，仅列出应用
         </n-text>
       </n-flex>
     </n-form-item>

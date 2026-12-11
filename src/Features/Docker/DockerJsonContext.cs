@@ -7,6 +7,7 @@ namespace Atlas.Features.Docker;
 [JsonSerializable(typeof(DockerStatusResponse))]
 [JsonSerializable(typeof(DockerContainerInfo))]
 [JsonSerializable(typeof(DockerApiContainer[]))]
+[JsonSerializable(typeof(DockerApiContainerInspect))]
 [JsonSerializable(typeof(DockerApiInfo))]
 [JsonSerializable(typeof(DockerApiStats))]
 internal partial class DockerJsonContext : JsonSerializerContext;

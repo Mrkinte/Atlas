@@ -1608,6 +1608,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fnos/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FnosTargetsResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/extensions/cards": {
         parameters: {
             query?: never;
@@ -1887,6 +1922,38 @@ export interface components {
             /** Format: date-time */
             sampledAt: string;
             containers: components["schemas"]["DockerContainerInfo"][];
+        };
+        FnosAppInfo: {
+            appName: string;
+            displayName: string;
+            version: null | string;
+            hasWebEntry: boolean;
+            unifiedGateway: boolean;
+            gatewayPrefix: null | string;
+            uiUrl: null | string;
+        };
+        FnosContainerInfo: {
+            id: string;
+            shortId: string;
+            name: string;
+            image: string;
+            state: string;
+            ports: components["schemas"]["FnosContainerPortInfo"][];
+        };
+        FnosContainerPortInfo: {
+            /** Format: int32 */
+            index: number;
+            /** Format: int32 */
+            privatePort: number;
+            /** Format: int32 */
+            publicPort: number;
+            ip: null | string;
+        };
+        FnosTargetsResponse: {
+            dockerEnabled: boolean;
+            dockerAvailable: boolean;
+            apps: components["schemas"]["FnosAppInfo"][];
+            containers: components["schemas"]["FnosContainerInfo"][];
         };
         ExtensionInfo: {
             name: string;
