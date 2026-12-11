@@ -1,12 +1,14 @@
 <script lang="ts" setup>
 import { computed, inject, ref } from "vue";
 import type { DropdownOption } from "naive-ui";
+import { useDialog } from "naive-ui";
 import Image24Regular from "@vicons/fluent/es/Image24Regular.js";
 import { SERVICE_PROBE_KEY } from "@/composables/serviceProbeContext.ts";
 import type { ServiceCardConfig } from "@/cards/ServiceCard/config.ts";
 import { withBase } from "@/utils/basePath.ts";
 import {
   isValidHttpUrl,
+  isFnAppRelayHost,
   resolveAutoServiceUrl,
   resolveFnRemoteUrl,
 } from "@/cards/ServiceCard/target.ts";
@@ -30,6 +32,7 @@ const props = withDefaults(defineProps<Partial<ServiceCardConfig>>(), {
 
 /** 首页注入的探测结果，编辑器预览等没有注入时为 null，不展示状态 */
 const probe = inject(SERVICE_PROBE_KEY, null);
+const dialog = useDialog();
 
 /** 有探测结果时才渲染状态点，避免未参与探测的卡片出现空占位 */
 const hasProbe = computed(() => probe?.value !== undefined);
@@ -82,9 +85,17 @@ const manualUrls = computed(() =>
 
 const autoUrl = computed(() => resolveAutoServiceUrl(props.port, props.path, props.protocol));
 
+/** 飞牛 app 的应用代理域，跳转其他服务缺登录态 */
+const isAppRelay = computed(() => isFnAppRelayHost());
+
 /** 飞牛远程绑定的地址，局域网或未绑定时为空串 */
 const fnRemoteUrl = computed(() =>
-  resolveFnRemoteUrl(props.fnPrefix, props.fnType, props.fnGatewayPrefix),
+  resolveFnRemoteUrl(
+    props.fnPrefix,
+    props.fnType,
+    props.fnGatewayPrefix,
+    isAppRelay.value,
+  ),
 );
 
 const showUrlMenu = ref(false);
@@ -104,9 +115,27 @@ function openUrl(url: string) {
   }
 }
 
+/** 飞牛 app 内跳转前先说明影响，确认后按原规则跳转 */
+function confirmAppRelay(reason: string, onConfirm: () => void) {
+  dialog.warning({
+    title: "继续访问？",
+    content: reason,
+    positiveText: "继续访问",
+    negativeText: "取消",
+    onPositiveClick: onConfirm,
+  });
+}
+
 function handleCardClick() {
   const remote = fnRemoteUrl.value;
   if (remote) {
+    if (isAppRelay.value) {
+      confirmAppRelay(
+        "飞牛 app 内置浏览器可能无法携带登录态，跳转后可能被网关拒绝（提示 invalid token）或打不开。建议改用系统浏览器打开 Atlas 后再访问。",
+        () => openUrl(remote),
+      );
+      return;
+    }
     openUrl(remote);
     return;
   }
@@ -120,6 +149,15 @@ function handleCardClick() {
     showUrlMenu.value = manualUrls.value.length > 0 && !showUrlMenu.value;
     return;
   }
+
+  if (isAppRelay.value) {
+    confirmAppRelay(
+      "自动地址基于飞牛 app 的代理域拼接，其他端口未经过代理，跳转后可能无法连接。建议为该卡片填写局域网地址，或改用浏览器访问。",
+      () => openUrl(autoUrl.value),
+    );
+    return;
+  }
+
   openUrl(autoUrl.value);
 }
 
