@@ -234,9 +234,30 @@ public static class AuthEndpoints
             GatewayMode = mode == DeploymentMode.Gateway
         };
 
+        if (mode == DeploymentMode.Gateway) response.RemoteAccessHost = BuildRemoteAccessHost(httpContext);
+
         if (debug) response.Gateway = BuildGatewayDebug(httpContext);
 
         return TypedResults.Ok(response);
+    }
+
+    /// <summary>网关转发时 Host 已改写为规范域名；端口直连不属于网关请求，不返回</summary>
+    private static string? BuildRemoteAccessHost(HttpContext httpContext)
+    {
+        if (!AuthRoleService.IsGatewayRequest(httpContext)) return null;
+
+        var host = httpContext.Request.Host.Host;
+        if (string.IsNullOrEmpty(host)) return null;
+
+        // PathBase 形如 /app/atlas-fnos，第二段是当前应用名；子域入口打开时要先剥掉
+        var segments = httpContext.Request.PathBase.Value?.Split(
+            '/', StringSplitOptions.RemoveEmptyEntries);
+        var appName = segments is { Length: > 1 } ? segments[1] : null;
+
+        return appName is not null
+               && host.StartsWith($"{appName}.", StringComparison.OrdinalIgnoreCase)
+            ? host[(appName.Length + 1)..]
+            : host;
     }
 
     private static GatewayDebugInfo BuildGatewayDebug(HttpContext httpContext)

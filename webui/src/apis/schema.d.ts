@@ -1779,6 +1779,8 @@ export interface components {
             username?: null | string;
             /** 服务端部署形态为飞牛网关 */
             gatewayMode?: boolean;
+            /** 网关转发的规范域名，拼远程访问地址时优先使用 */
+            remoteAccessHost?: null | string;
         };
         BackupInspectResponse: {
             /** Format: int32 */

@@ -6,6 +6,7 @@ import {
   status as statusApi,
 } from "@/apis/modules/auth.ts";
 import type { components } from "@/apis/schema";
+import { setFnRemoteHostOverride } from "@/cards/ServiceCard/target.ts";
 
 type LoginResponse = components["schemas"]["LoginResponse"];
 
@@ -191,15 +192,19 @@ export async function refreshAuthStatus(): Promise<boolean> {
     if (!response.ok || !data) {
       isAuthenticated.value = false;
       currentUser.value = null;
+      setFnRemoteHostOverride(null);
       return false;
     }
     isAuthenticated.value = data.isAuthenticated === true;
     currentUser.value = isAuthenticated.value ? (data.username ?? null) : null;
     gatewayMode.value = data.gatewayMode === true;
+    // 卡片拼远程地址以网关下发的域名为准
+    setFnRemoteHostOverride(data.remoteAccessHost);
     return isAuthenticated.value;
   } catch {
     isAuthenticated.value = false;
     currentUser.value = null;
+    setFnRemoteHostOverride(null);
     return false;
   }
 }

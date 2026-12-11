@@ -1,3 +1,4 @@
+import { ref } from "vue";
 import type { FnTargetType, ProtocolMode } from "@/cards/ServiceCard/config.ts";
 import { APP_BASE } from "@/utils/basePath.ts";
 
@@ -40,9 +41,22 @@ function resolveProtocol(mode?: ProtocolMode): string {
 /** 飞牛官方远程访问域名 */
 const FN_REMOTE_SUFFIXES = [".fnos.net", ".5ddd.com"];
 
+/** 网关下发的规范域名，优先于当前页面的 host */
+const remoteHostOverride = ref("");
+
+/** 独立部署、端口直连或后端未下发时写入空串 */
+export function setFnRemoteHostOverride(host?: string | null): void {
+  remoteHostOverride.value = host?.trim() ?? "";
+}
+
 /** 当前是否通过飞牛远程访问打开 Atlas */
 export function isFnRemoteAccess(hostname = window.location.hostname): boolean {
   return FN_REMOTE_SUFFIXES.some((suffix) => hostname.endsWith(suffix));
+}
+
+/** 飞牛 app 的本机代理域：每应用独占域名和端口，只放行自己的令牌 */
+export function isFnAppRelayHost(hostname = window.location.hostname): boolean {
+  return /\.app\.5ddd\.com$/i.test(hostname);
 }
 
 /**
@@ -53,6 +67,9 @@ export function resolveFnRemoteHost(
   hostname = window.location.hostname,
   appBase = APP_BASE,
 ): string {
+  // 以网关下发的域名为准
+  if (remoteHostOverride.value) return remoteHostOverride.value;
+
   if (!isFnRemoteAccess(hostname)) return "";
 
   // APP_BASE 形如 /app/atlas-fnos，第二段是当前应用名
@@ -69,9 +86,13 @@ export function resolveFnRemoteUrl(
   fnPrefix?: string,
   fnType?: FnTargetType,
   fnGatewayPrefix?: string,
+  includeInAppRelay = false,
 ): string {
   const host = resolveFnRemoteHost();
   if (!fnPrefix || !fnType || !host) return "";
+
+  // 飞牛 app 内跳转缺登录态，仅在调用方确认后返回
+  if (!includeInAppRelay && isFnAppRelayHost()) return "";
 
   if (fnType === "fn-app" && fnGatewayPrefix) {
     // 注册了统一网关：复用系统域名 + 应用声明的 /app/{appname} 路径
