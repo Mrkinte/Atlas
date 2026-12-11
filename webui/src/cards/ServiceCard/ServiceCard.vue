@@ -43,6 +43,7 @@ const probeLabel = computed(() => {
   if (!entry) return "";
   if (entry.state === "probing") return "…";
   if (entry.state === "online") return `${entry.latencyMs}ms`;
+  if (entry.reason === "auth") return "需登录";
   if (entry.reason === "mixed-content") return "受限";
   return entry.reason === "timeout" ? "超时" : "不可达";
 });
@@ -56,6 +57,9 @@ const probeClass = computed(() => {
   if (entry.state === "offline" && entry.reason === "mixed-content") {
     return "service-card__probe--blocked";
   }
+  if (entry.state === "offline" && entry.reason === "auth") {
+    return "service-card__probe--auth";
+  }
   return `service-card__probe--${entry.state}`;
 });
 
@@ -68,6 +72,9 @@ const probeTitle = computed(() => {
     return entry.via === "server"
       ? `经 Atlas 后端探测可达，延迟 ${entry.latencyMs}ms，但不代表当前设备可直接访问`
       : `可达，延迟 ${entry.latencyMs}ms`;
+  }
+  if (entry.reason === "auth") {
+    return "飞牛网关要求登录或无权限";
   }
   if (entry.reason === "mixed-content") {
     return "当前页面为 HTTPS，浏览器禁止探测 HTTP 服务，请改用 HTTPS 地址，或通过 HTTP 访问 Atlas";
@@ -301,6 +308,11 @@ function handleSelectUrl(key: string) {
 
 /* 浏览器策略导致无法探测，与真正的离线区分开 */
 .service-card__probe--blocked .service-card__probe-dot {
+  background-color: #f0a020;
+}
+
+/* 网关要求登录，服务本身未必离线 */
+.service-card__probe--auth .service-card__probe-dot {
   background-color: #f0a020;
 }
 

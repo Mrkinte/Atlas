@@ -1,5 +1,7 @@
 import type { ServiceCardConfig } from "@/cards/ServiceCard/config.ts";
 import {
+  isFnAppRelayHost,
+  isFnRemoteAccess,
   isValidHttpUrl,
   resolveAutoServiceUrl,
   resolveFnRemoteUrl,
@@ -12,7 +14,12 @@ export const PROBE_TIMEOUT_MS = 5000;
 const PROBE_SAMPLES = 3;
 
 /** aborted 表示主动取消，不用于展示；mixed-content 属于浏览器安全策略限制，与网络状态无关 */
-export type ProbeFailureReason = "timeout" | "unreachable" | "aborted" | "mixed-content";
+export type ProbeFailureReason =
+  | "timeout"
+  | "unreachable"
+  | "auth"
+  | "aborted"
+  | "mixed-content";
 
 /** server 表示结果来自 Atlas 所在主机的兜底探测，不代表访问者设备可直接访问 */
 export type ProbeSource = "server";
@@ -23,6 +30,9 @@ export type ServiceProbeResult =
 
 /** 手动模式取第一个合法网址，即卡片默认打开的目标 */
 export function resolveProbeTarget(config: Partial<ServiceCardConfig>): string | null {
+  // 飞牛 app 的代理域推不出其他服务地址，探测只会得到误导性的不可达
+  if (isFnAppRelayHost()) return null;
+
   const remote = resolveFnRemoteUrl(
     config.fnPrefix,
     config.fnType,
@@ -133,11 +143,25 @@ async function probeViaServer(
 
     return {
       state: "offline",
-      reason: data.reason === "timeout" ? "timeout" : "unreachable",
+      reason:
+        data.reason === "auth"
+          ? "auth"
+          : data.reason === "timeout"
+            ? "timeout"
+            : "unreachable",
       via: "server",
     };
   } catch {
     return null;
+  }
+}
+
+/** 飞牛远程域在浏览器里只能拿到不透明响应，分不清网关拒绝，交给主机判断 */
+function isRemoteGatewayTarget(url: string): boolean {
+  try {
+    return isFnRemoteAccess(new URL(url).hostname);
+  } catch {
+    return false;
   }
 }
 
@@ -149,6 +173,10 @@ export async function probeService(
   url: string,
   signal?: AbortSignal,
 ): Promise<ServiceProbeResult> {
+  if (isRemoteGatewayTarget(url)) {
+    return (await probeViaServer(url, signal)) ?? { state: "offline", reason: "unreachable" };
+  }
+
   const result = await probeInBrowser(url, signal);
   if (result.state === "online") return result;
   if (result.reason !== "mixed-content" && result.reason !== "unreachable") return result;

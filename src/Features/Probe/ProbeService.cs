@@ -51,6 +51,13 @@ public sealed class ProbeService(IHttpClientFactory httpClientFactory)
             using var response = await client.SendAsync(
                 request, HttpCompletionOption.ResponseHeadersRead, ct);
 
+            // 飞牛网关拒绝未登录请求会返回 401/403 或 200 + "invalid token"，都不是服务离线
+            if (IsFnRemoteHost(target) && response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                return new ProbeResponse { Reachable = false, Reason = "auth" };
+
+            if (await IsGatewayAuthRejectedAsync(client, target, response, ct))
+                return new ProbeResponse { Reachable = false, Reason = "auth" };
+
             return new ProbeResponse
             {
                 Reachable = true,
@@ -65,6 +72,35 @@ public sealed class ProbeService(IHttpClientFactory httpClientFactory)
         {
             return new ProbeResponse { Reachable = false, Reason = "unreachable" };
         }
+    }
+
+    private static readonly string[] FnRemoteSuffixes = [".fnos.net", ".5ddd.com"];
+
+    private static bool IsFnRemoteHost(Uri target) =>
+        FnRemoteSuffixes.Any(suffix =>
+            target.Host.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>网关的无登录响应是 200 + text/plain 的 invalid token，需要读一小段正文才能区分</summary>
+    private static async Task<bool> IsGatewayAuthRejectedAsync(
+        HttpClient client,
+        Uri target,
+        HttpResponseMessage head,
+        CancellationToken ct)
+    {
+        if (!head.IsSuccessStatusCode) return false;
+
+        var mediaType = head.Content.Headers.ContentType?.MediaType;
+        if (mediaType is not "text/plain") return false;
+
+        var length = head.Content.Headers.ContentLength;
+        if (length is null or > 256) return false;
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, target);
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!response.IsSuccessStatusCode) return false;
+
+        var body = await response.Content.ReadAsStringAsync(ct);
+        return body.Contains("invalid token", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsLinkLocal(string host)
