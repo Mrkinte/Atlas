@@ -318,7 +318,7 @@ defineExpose({ validate, getConfig } satisfies CardEditorExpose);
           placeholder="选择应用或 Docker 端口"
         />
         <n-text depth="3">
-          仅飞牛远程访问（*.fnos.net、*.5ddd.com）时生效，局域网仍使用下方地址
+          仅飞牛远程访问（*.fnos.net、*.5ddd.com）时生效
         </n-text>
         <n-text
           v-if="fnTargets && fnTargets.dockerEnabled && !fnTargets.dockerAvailable"
