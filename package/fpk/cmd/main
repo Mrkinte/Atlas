@@ -5,12 +5,32 @@ PID_FILE="${TRIM_PKGVAR}/app.pid"
 # TRIM_APPDEST 就是已安装的 target 目录，网关按 ${TRIM_APPDEST}/app.sock 查找
 SOCKET_FILE="${TRIM_APPDEST}/app.sock"
 
-# 访问方式：gateway（飞牛网关，默认）或 standalone（独立部署）
-DEPLOYMENT_MODE="${wizard_deployment:-gateway}"
-case "${DEPLOYMENT_MODE}" in
-    gateway|standalone) ;;
-    *) DEPLOYMENT_MODE="gateway" ;;
-esac
+# 部署方式：向导值优先；keep/空值沿用上次记录；老安装没有向导值时保持独立部署
+MODE_FILE="${TRIM_PKGVAR}/deployment-mode"
+
+resolve_deployment_mode() {
+    case "$1" in
+        gateway|standalone)
+            printf "%s" "$1"
+            return
+            ;;
+    esac
+
+    if [ -r "${MODE_FILE}" ]; then
+        saved=$(tr -d '[:space:]' < "${MODE_FILE}")
+        case "${saved}" in
+            gateway|standalone)
+                printf "%s" "${saved}"
+                return
+                ;;
+        esac
+    fi
+
+    printf "standalone"
+}
+
+DEPLOYMENT_MODE="$(resolve_deployment_mode "${wizard_deployment:-}")"
+printf "%s" "${DEPLOYMENT_MODE}" > "${MODE_FILE}"
 
 # 端口留给独立部署直连，Unix Socket 供飞牛统一网关转发
 CMD="

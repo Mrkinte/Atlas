@@ -1,0 +1,35 @@
+[
+  {
+    "stepTitle": "部署方式",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "切换部署模式后会重启应用。"
+      },
+      {
+        "field": "wizard_deployment",
+        "label": "部署方式",
+        "type": "radio",
+        "initValue": "gateway",
+        "options": [
+          {
+            "label": "飞牛网关部署",
+            "value": "gateway"
+          },
+          {
+            "label": "独立部署",
+            "value": "standalone"
+          }
+        ]
+      },
+      {
+        "type": "tips",
+        "helpText": "飞牛网关：由 fnOS 校验身份，Atlas 不再提供密码登录。"
+      },
+      {
+        "type": "tips",
+        "helpText": "独立部署：Atlas 自己管理账号密码。"
+      }
+    ]
+  }
+]

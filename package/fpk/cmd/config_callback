@@ -1,5 +1,16 @@
 #!/bin/bash
 
-### This script is called after the user change environment variables in application setting page.
+### This script is called after the user changes settings.
+
+# 部署方式变化时需要重启进程才会生效，keep 表示沿用当前模式
+requested="${wizard_deployment:-keep}"
+current="$(tr -d '[:space:]' < "${TRIM_PKGVAR}/deployment-mode" 2>/dev/null)"
+target="${requested}"
+[ "${requested}" = "keep" ] && target="${current}"
+
+if [ "${target}" != "${current}" ]; then
+    "$(dirname "$0")/main" stop
+    "$(dirname "$0")/main" start
+fi
 
 exit 0

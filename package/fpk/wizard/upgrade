@@ -1,0 +1,48 @@
+[
+  {
+    "stepTitle": "升级说明",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "自v1.6.0起支持飞牛网关部署：由 fnOS 校验登录身份，无需再输入 Atlas 密码。"
+      },
+      {
+        "type": "tips",
+        "helpText": "选择「保持现状」不会改变当前运行方式，升级后也可在应用设置中随时切换。"
+      }
+    ]
+  },
+  {
+    "stepTitle": "部署方式",
+    "items": [
+      {
+        "field": "wizard_deployment",
+        "label": "部署方式",
+        "type": "radio",
+        "initValue": "keep",
+        "options": [
+          {
+            "label": "保持现状",
+            "value": "keep"
+          },
+          {
+            "label": "飞牛网关部署",
+            "value": "gateway"
+          },
+          {
+            "label": "独立部署",
+            "value": "standalone"
+          }
+        ]
+      },
+      {
+        "type": "tips",
+        "helpText": "飞牛网关：由 fnOS 校验身份，Atlas 不再提供密码登录。"
+      },
+      {
+        "type": "tips",
+        "helpText": "独立部署：Atlas 自己管理账号密码。"
+      }
+    ]
+  }
+]
