@@ -41,7 +41,7 @@ function resolveProtocol(mode?: ProtocolMode): string {
 /** 飞牛官方远程访问域名 */
 const FN_REMOTE_SUFFIXES = [".fnos.net", ".5ddd.com"];
 
-/** 网关下发的规范域名，优先于当前页面的 host */
+/** 网关下发的规范域名，用于手机端 app 代理域还原可访问的服务子域 */
 const remoteHostOverride = ref("");
 
 /** 独立部署、端口直连或后端未下发时写入空串 */
@@ -49,7 +49,7 @@ export function setFnRemoteHostOverride(host?: string | null): void {
   remoteHostOverride.value = host?.trim() ?? "";
 }
 
-/** 当前是否通过飞牛远程访问打开 Atlas */
+/** 当前是否走飞牛远程访问，含 app 代理域 */
 export function isFnRemoteAccess(hostname = window.location.hostname): boolean {
   return FN_REMOTE_SUFFIXES.some((suffix) => hostname.endsWith(suffix));
 }
@@ -60,17 +60,17 @@ export function isFnAppRelayHost(hostname = window.location.hostname): boolean {
 }
 
 /**
- * 远程访问的基础主机。Atlas 可能挂在 marjin.fnos.net/app/atlas-fnos，
- * 也可能直接以 atlas-fnos.marjin.fnos.net 打开；后者要先去掉当前应用名
+ * 远程访问的基础主机。非飞牛域（局域网、端口直连）返回空串走传统地址；
+ * app 代理域下没有其他服务的子域，用网关下发的域名；
+ * 子域入口以 {应用名}.{主机} 打开时先剥掉应用名
  */
 export function resolveFnRemoteHost(
   hostname = window.location.hostname,
   appBase = APP_BASE,
 ): string {
-  // 以网关下发的域名为准
-  if (remoteHostOverride.value) return remoteHostOverride.value;
-
   if (!isFnRemoteAccess(hostname)) return "";
+
+  if (isFnAppRelayHost(hostname)) return remoteHostOverride.value;
 
   // APP_BASE 形如 /app/atlas-fnos，第二段是当前应用名
   const appName = appBase.split("/").filter(Boolean)[1];

@@ -7,6 +7,7 @@ import {
 import {
   resolveFnRemoteHost,
   resolveFnRemoteUrl,
+  setFnRemoteHostOverride,
 } from "@/cards/ServiceCard/target.ts";
 import { resolveProbeTarget } from "@/cards/ServiceCard/probe.ts";
 
@@ -129,6 +130,7 @@ describe("飞牛远程绑定选项", () => {
 
 describe("飞牛远程地址拼接", () => {
   afterEach(() => {
+    setFnRemoteHostOverride(null);
     vi.unstubAllGlobals();
   });
 
@@ -175,6 +177,41 @@ describe("飞牛远程地址拼接", () => {
     vi.stubGlobal("window", { location: { hostname: "192.168.1.10" } });
 
     expect(resolveFnRemoteUrl("atlas-fnos", "fn-app", "/app/atlas-fnos")).toBe("");
+  });
+
+  it("网关下发本机地址时不拼远程子域", () => {
+    vi.stubGlobal("window", { location: { hostname: "192.168.1.18" } });
+    setFnRemoteHostOverride("192.168.1.18");
+
+    expect(resolveFnRemoteHost()).toBe("");
+    expect(resolveFnRemoteUrl("abc123def456-0", "fn-docker")).toBe("");
+    expect(resolveFnRemoteUrl("atlas-fnos", "fn-app", "/app/atlas-fnos")).toBe("");
+  });
+
+  it("局域网入口忽略网关下发的远程域名", () => {
+    vi.stubGlobal("window", { location: { hostname: "192.168.1.18" } });
+    setFnRemoteHostOverride("marjin.fnos.net");
+
+    expect(resolveFnRemoteHost()).toBe("");
+    expect(resolveFnRemoteUrl("abc123def456-0", "fn-docker")).toBe("");
+  });
+
+  it("app 代理域用网关下发的域名拼地址", () => {
+    vi.stubGlobal("window", { location: { hostname: "atlas-fnos.app.5ddd.com" } });
+    setFnRemoteHostOverride("marjin.fnos.net");
+
+    expect(resolveFnRemoteHost()).toBe("marjin.fnos.net");
+    expect(resolveFnRemoteUrl("qBittorrent", "fn-app", "", true)).toBe(
+      "https://qBittorrent.marjin.fnos.net",
+    );
+  });
+
+  it("app 代理域缺后端域名时不拼地址", () => {
+    vi.stubGlobal("window", { location: { hostname: "atlas-fnos.app.5ddd.com" } });
+    setFnRemoteHostOverride(null);
+
+    expect(resolveFnRemoteHost()).toBe("");
+    expect(resolveFnRemoteUrl("qBittorrent", "fn-app", "", true)).toBe("");
   });
 
   it("探测目标与点击地址使用同一远程规则", () => {
