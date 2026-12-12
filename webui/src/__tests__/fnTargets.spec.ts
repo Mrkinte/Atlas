@@ -102,6 +102,12 @@ describe("飞牛远程绑定选项", () => {
     });
   });
 
+  it("首项为取消绑定", () => {
+    const { options } = buildFnTargetOptions(targets);
+
+    expect(options[0]).toEqual({ label: "不使用", value: "" });
+  });
+
   it("没有端口的容器不出现在列表中", () => {
     const { options } = buildFnTargetOptions(targets);
     const docker = groupChildren(options, "docker");

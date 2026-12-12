@@ -142,11 +142,11 @@ const fnTargetOptions = computed(() =>
     fnGatewayPrefix: editValues.fnGatewayPrefix,
   }),
 );
-const fnBinding = computed<string | null>({
+const fnBinding = computed<string>({
   get: () =>
     editValues.fnType && editValues.fnPrefix
       ? `${editValues.fnType}:${editValues.fnPrefix}`
-      : null,
+      : "",
   set: (value) => {
     if (!value) {
       editValues.fnType = undefined;

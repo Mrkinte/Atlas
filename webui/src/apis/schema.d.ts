@@ -185,77 +185,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/extension/token": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ExtensionAccessTokenStatusResponse"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ExtensionAccessTokenResponse"];
-                    };
-                };
-            };
-        };
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/auth/extension/login": {
         parameters: {
             query?: never;
@@ -334,78 +263,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/extension/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ExtensionLogoutRequest"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AuthStatusResponse"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/auth/refresh": {
         parameters: {
             query?: never;
@@ -432,39 +289,6 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["LoginResponse"];
                     };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
                 };
             };
         };
@@ -541,6 +365,184 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["LoginResponse"];
                     };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/extension/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExtensionLogoutRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/extension/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExtensionAccessTokenStatusResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExtensionAccessTokenResponse"];
+                    };
+                };
+            };
+        };
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    debug?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthStatusResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -1738,6 +1740,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProbeRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProbeResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1777,10 +1818,9 @@ export interface components {
         AuthStatusResponse: {
             isAuthenticated?: boolean;
             username?: null | string;
-            /** 服务端部署形态为飞牛网关 */
             gatewayMode?: boolean;
-            /** 网关转发的规范域名，拼远程访问地址时优先使用 */
             remoteAccessHost?: null | string;
+            gateway?: null | components["schemas"]["GatewayDebugInfo"];
         };
         BackupInspectResponse: {
             /** Format: int32 */
@@ -1925,6 +1965,49 @@ export interface components {
             sampledAt: string;
             containers: components["schemas"]["DockerContainerInfo"][];
         };
+        ExtensionAccessTokenResponse: {
+            token?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        ExtensionAccessTokenStatusResponse: {
+            prefix?: null | string;
+            /** Format: date-time */
+            expiresAt?: null | string;
+        };
+        ExtensionInfo: {
+            name: string;
+            label: string;
+            version: string;
+            author: null | string;
+            description: null | string;
+            /** Format: int32 */
+            apiVersion: number;
+            entry: string;
+            style: null | string;
+        };
+        ExtensionLoginRequest: {
+            username: string;
+            password: string;
+        };
+        ExtensionLogoutRequest: {
+            refreshToken: string;
+        };
+        ExtensionRefreshRequest: {
+            refreshToken: string;
+        };
+        ExtensionTokenResponse: {
+            username?: string;
+            accessToken?: string;
+            /** Format: date-time */
+            accessTokenExpiresAt?: string;
+            refreshToken?: string;
+            /** Format: date-time */
+            refreshTokenExpiresAt?: string;
+        };
+        FaviconRequest: {
+            url: string;
+        };
         FnosAppInfo: {
             appName: string;
             displayName: string;
@@ -1957,49 +2040,19 @@ export interface components {
             apps: components["schemas"]["FnosAppInfo"][];
             containers: components["schemas"]["FnosContainerInfo"][];
         };
-        ExtensionInfo: {
-            name: string;
-            label: string;
-            version: string;
-            author: null | string;
-            description: null | string;
-            /** Format: int32 */
-            apiVersion: number;
-            entry: string;
-            style: null | string;
-        };
-        ExtensionLoginRequest: {
-            username: string;
-            password: string;
-        };
-        ExtensionLogoutRequest: {
-            refreshToken: string;
-        };
-        ExtensionRefreshRequest: {
-            refreshToken: string;
-        };
-        ExtensionAccessTokenStatusResponse: {
-            /** @description 令牌签名尾部 12 位，仅用于展示 */
-            prefix?: null | string;
-            /** Format: date-time */
-            expiresAt?: null | string;
-        };
-        ExtensionAccessTokenResponse: {
-            token?: string;
-            /** Format: date-time */
-            expiresAt?: string;
-        };
-        ExtensionTokenResponse: {
-            username?: string;
-            accessToken?: string;
-            /** Format: date-time */
-            accessTokenExpiresAt?: string;
-            refreshToken?: string;
-            /** Format: date-time */
-            refreshTokenExpiresAt?: string;
-        };
-        FaviconRequest: {
-            url: string;
+        GatewayDebugInfo: {
+            gatewayRequest?: boolean;
+            viaSocket?: boolean;
+            viaLoopback?: boolean;
+            peerIsLocal?: boolean;
+            peerIp?: null | string;
+            clientIp?: null | string;
+            hasUserHeader?: boolean;
+            isAdminHeader?: null | string;
+            usernameHeader?: null | string;
+            scheme?: null | string;
+            host?: null | string;
+            pathBase?: null | string;
         };
         HttpsStatusResponse: {
             enabled: boolean;
@@ -2068,6 +2121,15 @@ export interface components {
             username?: null | string;
             /** Format: date-time */
             expiresAt?: null | string;
+        };
+        ProbeRequest: {
+            url?: null | string;
+        };
+        ProbeResponse: {
+            reachable?: boolean;
+            /** Format: int32 */
+            latencyMs?: number;
+            reason?: null | string;
         };
         PublicIpEntry: {
             address: string;

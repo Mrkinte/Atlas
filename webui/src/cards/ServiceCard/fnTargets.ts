@@ -20,7 +20,7 @@ export function buildFnTargetOptions(
   targets: FnosTargetsResponse | null,
   current?: Partial<FnTargetBinding>,
 ): FnTargetOptions {
-  const options: SelectOption[] = [];
+  const options: SelectOption[] = [{ label: "不使用", value: "" }];
   const index = new Map<string, FnTargetBinding>();
 
   if (targets) {
